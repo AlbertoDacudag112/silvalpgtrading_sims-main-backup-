@@ -42,7 +42,7 @@
 </head>
 <body>
     <div class="toolbar">
-        <a class="back" href="javascript:history.back()">Back to order</a>
+        <a class="back" href="{{ $backUrl }}">Back to order</a>
         <button type="button" onclick="window.print()">Print Invoice</button>
     </div>
     <main class="invoice">

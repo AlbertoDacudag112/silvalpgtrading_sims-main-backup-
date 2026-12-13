@@ -59,8 +59,9 @@ class OrderController extends Controller
     public function invoice(Order $order)
     {
         $order->load(['items.product.cylinder', 'customer']);
+        $backUrl = route('cashier.orders.show', $order);
 
-        return view('orders.invoice', compact('order'));
+        return view('orders.invoice', compact('order', 'backUrl'));
     }
 
     public function assign(Request $request, Order $order)

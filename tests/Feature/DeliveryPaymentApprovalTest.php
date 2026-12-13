@@ -135,7 +135,8 @@ it('records a delivery schedule, order timestamp, and printable invoice when an 
         ->assertSee($order->invoice_number)
         ->assertSee('Scheduled delivery')
         ->assertSee('Scheduled Customer')
-        ->assertSee('Print Invoice');
+        ->assertSee('Print Invoice')
+        ->assertSee('href="' . route('admin.orders.show', $order) . '"', false);
 });
 
 it('creates pickup orders without a delivery address or delivery schedule and prevents delivery assignment', function () {
