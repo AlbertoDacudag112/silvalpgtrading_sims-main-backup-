@@ -104,7 +104,10 @@
             @if(request('from') || request('to'))
             <a href="{{ route('admin.expenses.index') }}" class="text-sm text-gray-400 hover:text-gray-600 px-2 py-2">Clear</a>
             @endif
-            <div class="ml-auto text-sm text-gray-600">Total: <span class="font-semibold text-gray-900">₱{{ number_format($total, 2) }}</span></div>
+            <div class="ml-auto flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm text-gray-600">
+                <span>Page total: <span class="font-semibold text-gray-900">₱{{ number_format($pageTotal, 2) }}</span></span>
+                <span>Filtered total: <span class="font-semibold text-gray-900">₱{{ number_format($total, 2) }}</span></span>
+            </div>
         </form>
 
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">

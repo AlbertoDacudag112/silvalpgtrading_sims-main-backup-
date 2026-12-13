@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,      // owner + cashier first: the ledger needs a user for opening stock
             SupplierSeeder::class,
             ProductSeeder::class,
+            SalesExpenseSeeder::class,
         ]);
     }
 }

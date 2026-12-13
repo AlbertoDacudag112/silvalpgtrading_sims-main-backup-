@@ -51,7 +51,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['items.product.cylinder', 'customer', 'deliveryStaff', 'deliveryProof', 'gcashPaymentProof', 'creator']);
+        $order->load(['items.product.cylinder', 'customer', 'deliveryStaff', 'deliveryProof', 'gcashPaymentProof', 'creator', 'canceller']);
         $deliveryStaff = User::deliveryStaff()->active()->orderByName()->get();
         return view('cashier.orders.show', compact('order', 'deliveryStaff'));
     }
@@ -73,7 +73,7 @@ class OrderController extends Controller
     public function cancel(Request $request, Order $order)
     {
         $validated = $request->validate([
-            'reason' => 'nullable|string|max:255',
+            'reason' => 'required|string|min:3|max:255',
             'owner_password' => 'required|string',
         ]);
 

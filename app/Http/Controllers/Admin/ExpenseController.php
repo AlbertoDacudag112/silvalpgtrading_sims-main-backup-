@@ -21,12 +21,13 @@ class ExpenseController extends Controller
             $query->whereDate('expense_date', '<=', $to);
         }
 
-        $expenses = $query->latest('expense_date')->paginate(15)->withQueryString();
+        $expenses = $query->orderBy('id')->paginate(15)->withQueryString();
         $total = (clone $query)->sum('amount');
+        $pageTotal = $expenses->getCollection()->sum(fn ($expense) => (float) $expense->amount);
 
         $categories = ExpenseCategory::orderBy('name')->get();
 
-        return view('admin.expenses.index', compact('expenses', 'total', 'categories'));
+        return view('admin.expenses.index', compact('expenses', 'total', 'pageTotal', 'categories'));
     }
 
     public function store(Request $request)

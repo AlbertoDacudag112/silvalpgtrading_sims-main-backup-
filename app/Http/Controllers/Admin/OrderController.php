@@ -35,7 +35,7 @@ class OrderController extends Controller
             $query->whereHas('deliveryProof', fn($proof) => $proof->where('status', 'pending'));
         }
 
-        $orders = $query->latest()->paginate(15)->withQueryString();
+        $orders = $query->orderBy('order_code')->paginate(15)->withQueryString();
         $pendingDeliveryReviews = Order::whereHas('deliveryProof', fn($proof) => $proof->where('status', 'pending'))->count();
         $products = Product::with('cylinder')->where('is_active', true)->orderBy('name')->get();
 
@@ -58,7 +58,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['items.product.cylinder', 'customer', 'deliveryStaff', 'deliveryProof', 'gcashPaymentProof.uploader', 'creator']);
+        $order->load(['items.product.cylinder', 'customer', 'deliveryStaff', 'deliveryProof', 'gcashPaymentProof.uploader', 'creator', 'canceller']);
         $deliveryStaff = User::deliveryStaff()->active()->orderByName()->get();
         return view('admin.orders.show', compact('order', 'deliveryStaff'));
     }
@@ -80,7 +80,7 @@ class OrderController extends Controller
     public function cancel(Request $request, Order $order)
     {
         $validated = $request->validate([
-            'reason' => 'nullable|string|max:255',
+            'reason' => 'required|string|min:3|max:255',
             'owner_password' => 'required|string',
         ]);
 

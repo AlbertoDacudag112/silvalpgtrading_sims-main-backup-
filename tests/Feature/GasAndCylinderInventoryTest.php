@@ -2,6 +2,7 @@
 
 use App\Models\Cylinder;
 use App\Models\Expense;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Supplier;
@@ -9,6 +10,8 @@ use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PurchaseOrderService;
 use App\Services\StockService;
+use App\Services\ReportService;
+use Database\Seeders\SalesExpenseSeeder;
 use Illuminate\Validation\ValidationException;
 
 function inventoryTestUser(string $role = 'admin'): User
@@ -78,6 +81,7 @@ it('charges only the gas price when the customer exchanges a cylinder', function
 
     expect((float) $order->grand_total)->toBe(1900.0)
         ->and($product->fresh()->current_stock)->toBe(8)
+        ->and($order->order_code)->toBe('ORD-001')
         ->and($order->items->first()->cylinder?->id)->toBe($cylinder->id)
         ->and($order->items->first()->unit_cylinder_fee)->toBe('0.00')
         ->and(StockMovement::where('product_id', $product->id)->where('reason', 'sale')->value('quantity_change'))->toBe(-2)
@@ -149,6 +153,33 @@ it('counts duplicate gas lines together before reserving shared stock', function
 
     expect($product->fresh()->current_stock)->toBe(1)
         ->and(StockMovement::count())->toBe(0);
+});
+
+it('voids completed sales and records the 4W2H cancellation audit', function () {
+    [$product] = createInventoryTestProduct();
+    $user = inventoryTestUser();
+    $service = app(OrderService::class);
+    $order = $service->createOrder(
+        inventoryTestCustomer(),
+        inventoryTestItems($product, true),
+        'Test address',
+        'cash',
+        $user->id,
+    );
+
+    $order->update([
+        'status' => 'completed',
+        'payment_status' => 'paid_in_full',
+        'paid_at' => now(),
+    ]);
+
+    $service->cancelOrder($order->fresh(), $user->id, 'Wrong gas brand selected');
+
+    expect($order->fresh()->status)->toBe('cancelled')
+        ->and($order->fresh()->cancelled_reason)->toBe('Wrong gas brand selected')
+        ->and($order->fresh()->cancelled_by)->toBe($user->id)
+        ->and($order->fresh()->cancelled_at)->not->toBeNull()
+        ->and($product->fresh()->current_stock)->toBe(10);
 });
 
 it('restores stock when an order is cancelled, and only once', function () {
@@ -268,11 +299,135 @@ it('keeps suppliers owner-only', function () {
     $this->actingAs($cashier)->get(route('admin.suppliers.index'))->assertForbidden();
 
     $admin = inventoryTestUser('admin');
-    $this->actingAs($admin)->get(route('admin.suppliers.index'))->assertOk();
+    $this->actingAs($admin)->get(route('admin.suppliers.index'))
+        ->assertOk()
+        ->assertSee('Contact number');
+
     $this->post(route('admin.suppliers.store'), ['name' => 'New Dealer', 'contact_first_name' => 'Ana', 'contact_last_name' => 'Reyes'])
         ->assertRedirect(route('admin.suppliers.index'));
 
     expect(Supplier::where('name', 'New Dealer')->value('contact_last_name'))->toBe('Reyes');
+});
+
+it('seeds sales and expenses into reports', function () {
+    $admin = inventoryTestUser('admin');
+    createInventoryTestProduct();
+
+    (new SalesExpenseSeeder)->run();
+
+    expect(Order::where('order_code', 'like', 'ORD-%')->count())->toBe(50)
+        ->and(Expense::whereNotNull('note')->count())->toBe(50);
+
+    $uniqueNotes = Expense::where('note', '!=', '')->distinct()->count('note');
+    expect($uniqueNotes)->toBeGreaterThanOrEqual(50);
+
+    $seededExpenses = Expense::with('expenseCategory')
+        ->whereIn('note', [
+            'Fuel for delivery motorcycle',
+            'Diesel for delivery vehicle',
+            'Motorcycle oil and lubricant',
+            'Vehicle tire replacement',
+            'Delivery rider fuel allowance',
+            'Forklift fuel expense',
+            'Cylinder transport fuel cost',
+            'Monthly motorcycle maintenance',
+            'Delivery vehicle oil change',
+            'Road toll for LPG delivery',
+            'Vehicle registration expense',
+            'Delivery vehicle tire repair',
+            'Emergency vehicle fuel',
+            'Monthly LPG supplier restock',
+            'Replacement regulator inventory',
+            'Cylinder safety valve restock',
+            'Warehouse LPG product purchase',
+            'Emergency cylinder restock',
+            'Cylinder seal and valve restock',
+            'New cylinder inventory purchase',
+            'Bulk LPG refill stock purchase',
+            'Supplier restock delivery charge',
+            'Cylinder washer restock',
+            'Warehouse stock restocking',
+            'Safety valve inventory purchase',
+            'Replacement cylinder purchase',
+            'Cashier monthly salary',
+            'Delivery rider monthly salary',
+            'Assistant salary payroll',
+            'Overtime pay for delivery staff',
+            'Employee benefit allowance',
+            'Warehouse staff monthly salary',
+            'Store assistant overtime',
+            'Delivery supervisor payroll',
+            'Employee holiday pay',
+            'Staff meal allowance',
+            'Payroll tax and deductions',
+            'Performance bonus',
+            'Temporary worker wages',
+            'Electric bill',
+            'Water bill',
+            'Internet service subscription',
+            'Phone load for business line',
+            'Shop lighting maintenance',
+            'Warehouse cleaning supplies',
+            'Office printing and paper',
+            'Store pest control',
+            'Waste disposal fee',
+            'Warehouse door lock replacement',
+            'Emergency electrical repair',
+            'Air ventilation maintenance',
+            'General store maintenance',
+        ])
+        ->get();
+    expect($seededExpenses)->toHaveCount(50);
+    $categoryDescriptions = [
+        'Fuel' => ['Fuel for delivery motorcycle', 'Diesel for delivery vehicle', 'Motorcycle oil and lubricant', 'Vehicle tire replacement', 'Delivery rider fuel allowance', 'Forklift fuel expense', 'Cylinder transport fuel cost', 'Monthly motorcycle maintenance', 'Delivery vehicle oil change', 'Road toll for LPG delivery', 'Vehicle registration expense', 'Delivery vehicle tire repair', 'Emergency vehicle fuel'],
+        'Supplier Restock' => ['Monthly LPG supplier restock', 'Replacement regulator inventory', 'Cylinder safety valve restock', 'Warehouse LPG product purchase', 'Emergency cylinder restock', 'Cylinder seal and valve restock', 'New cylinder inventory purchase', 'Bulk LPG refill stock purchase', 'Supplier restock delivery charge', 'Cylinder washer restock', 'Warehouse stock restocking', 'Safety valve inventory purchase', 'Replacement cylinder purchase'],
+        'Salaries' => ['Cashier monthly salary', 'Delivery rider monthly salary', 'Assistant salary payroll', 'Overtime pay for delivery staff', 'Employee benefit allowance', 'Warehouse staff monthly salary', 'Store assistant overtime', 'Delivery supervisor payroll', 'Employee holiday pay', 'Staff meal allowance', 'Payroll tax and deductions', 'Performance bonus', 'Temporary worker wages'],
+        'Utilities' => ['Electric bill', 'Water bill', 'Internet service subscription', 'Phone load for business line', 'Shop lighting maintenance', 'Warehouse cleaning supplies', 'Office printing and paper', 'Store pest control', 'Waste disposal fee', 'Warehouse door lock replacement', 'Emergency electrical repair', 'Air ventilation maintenance', 'General store maintenance'],
+    ];
+    foreach ($seededExpenses as $expense) {
+        $category = $expense->expenseCategory->name;
+        expect(in_array($expense->note, $categoryDescriptions[$category], true))->toBeTrue();
+    }
+
+    $reports = app(ReportService::class);
+    $filters = $reports->filters(['report' => 'overview']);
+    $dataset = $reports->dataset($filters);
+
+    expect(count(array_filter($dataset['orders'], fn (array $order) => str_starts_with($order['order_code'], 'ORD-'))))->toBe(50)
+        ->and(count($dataset['expenses']))->toBe(50);
+
+    $salesFilters = $reports->filters(['report' => 'sales']);
+    $salesReport = $reports->report($salesFilters, $reports->dataset($salesFilters));
+    expect($salesReport['charts'][0]['type'])->toBe('bar')
+        ->and(count($salesReport['charts']))->toBe(1)
+        ->and(count($salesReport['tables']))->toBe(1);
+
+    $expenseFilters = $reports->filters(['report' => 'expenses']);
+    $expenseReport = $reports->report($expenseFilters, $reports->dataset($expenseFilters));
+    expect($expenseReport['charts'][1]['type'])->toBe('line')
+        ->and($expenseReport['tables'][1]['rows'])->not->toBeEmpty();
+
+    $overviewFilters = $reports->filters(['report' => 'overview']);
+    $overviewReport = $reports->report($overviewFilters, $reports->dataset($overviewFilters));
+    expect($overviewReport['charts'][0]['type'])->toBe('bar')
+        ->and($overviewReport['charts'][1]['type'])->toBe('line')
+        ->and($overviewReport['tables'][0]['title'])->toBe('Sales breakdown')
+        ->and($overviewReport['tables'][1]['title'])->toBe('Expenses breakdown');
+
+    $paymentsFilters = $reports->filters(['report' => 'payments']);
+    $paymentsReport = $reports->report($paymentsFilters, $reports->dataset($paymentsFilters));
+    expect($paymentsReport['kpis'][0]['value'])->not->toBe('₱0.00')
+        ->and($paymentsReport['kpis'][1]['value'])->not->toBe('₱0.00');
+
+    $this->actingAs($admin)
+        ->get(route('admin.reports.export', ['report' => 'sales']))
+        ->assertOk()
+        ->assertHeader('content-disposition');
+
+    $this->actingAs($admin)
+        ->get(route('admin.reports.export', ['report' => 'all']))
+        ->assertOk()
+        ->assertHeader('content-disposition');
 });
 
 it('renders cylinder sizes and gas products linked to them', function () {

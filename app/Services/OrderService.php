@@ -8,12 +8,31 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
     public function __construct(protected StockService $stock) {}
+
+    private function nextOrderCode(): string
+    {
+        $highest = 0;
+
+        foreach (Order::where('order_code', 'like', 'ORD-%')->pluck('order_code') as $orderCode) {
+            $suffix = substr((string) $orderCode, 4);
+            if (ctype_digit($suffix)) {
+                $highest = max($highest, (int) $suffix);
+            }
+        }
+
+        if ($highest >= 999) {
+            throw ValidationException::withMessages([
+                'order_code' => 'The order number range ORD-001 through ORD-999 is full.',
+            ]);
+        }
+
+        return 'ORD-' . str_pad((string) ($highest + 1), 3, '0', STR_PAD_LEFT);
+    }
 
     /**
      * Create an order with line items, enforcing the business's pricing & stock rules:
@@ -94,7 +113,7 @@ class OrderService
             }
 
             $order = Order::create([
-                'order_code' => 'ORD-' . strtoupper(Str::random(6)),
+                'order_code' => $this->nextOrderCode(),
                 'customer_id' => $customer->id,
                 'order_date' => now()->toDateString(),
                 'fulfillment_type' => $fulfillmentType,
@@ -220,10 +239,6 @@ class OrderService
     /** Cancel an order and put its gas back into stock. */
     public function cancelOrder(Order $order, int $cancelledBy, ?string $reason = null): Order
     {
-        if ($order->status === 'completed') {
-            throw ValidationException::withMessages(['status' => 'A completed order cannot be cancelled.']);
-        }
-
         return DB::transaction(function () use ($order, $cancelledBy, $reason) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -252,7 +267,9 @@ class OrderService
             $order->update([
                 'status' => 'cancelled',
                 'payment_status' => $order->is_paid ? 'paid_in_full' : 'not_paid',
-                'notes' => trim(($order->notes ?? '') . ' | Cancelled: ' . $reason),
+                'cancelled_reason' => $reason ?: 'No reason provided',
+                'cancelled_at' => now(),
+                'cancelled_by' => $cancelledBy,
             ]);
 
             return $order->fresh();

@@ -231,7 +231,33 @@
         @endforeach
 
         @if(!empty($s['charts']))
-        <p class="note">Charts for this report are shown on the Reports page in the system.</p>
+        <h3>Chart details</h3>
+        @foreach($s['charts'] as $chart)
+        <p class="note"><strong>{{ $chart['title'] }}</strong></p>
+        @if($chart['empty'])
+        <p class="empty">No data for this chart in this period.</p>
+        @else
+        <table class="data">
+            <thead>
+                <tr>
+                    <th>Label</th>
+                    @foreach($chart['datasets'] as $dataset)<th class="r">{{ $dataset['label'] }}</th>@endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($chart['labels'] as $labelIndex => $label)
+                <tr>
+                    <td>{{ $label }}</td>
+                    @foreach($chart['datasets'] as $dataset)
+                    @php $value = $dataset['data'][$labelIndex] ?? 0; @endphp
+                    <td class="r">{{ $chart['unit'] === 'money' ? '₱' . number_format((float) $value, 2) : number_format((float) $value) }}</td>
+                    @endforeach
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @endif
+        @endforeach
         @endif
     </div>
     @endforeach

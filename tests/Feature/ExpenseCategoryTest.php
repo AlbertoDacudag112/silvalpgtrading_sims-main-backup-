@@ -20,7 +20,9 @@ it('stores expense ids and displays them in the expense list', function () {
     $this->actingAs($admin)
         ->get(route('admin.expenses.index'))
         ->assertOk()
-        ->assertSee('EXP-'.str_pad((string) $expense->id, 6, '0', STR_PAD_LEFT));
+        ->assertSee('EXP-'.str_pad((string) $expense->id, 6, '0', STR_PAD_LEFT))
+        ->assertSee('Page total')
+        ->assertSee('Filtered total');
 });
 
 it('provides the standard expense categories to cashiers', function () {

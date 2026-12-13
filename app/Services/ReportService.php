@@ -643,15 +643,33 @@ class ReportService
             $statusCounts[$s] = ($statusCounts[$s] ?? 0) + 1;
         }
         $topGas = array_slice($byGas, 0, 6, true);
+        $salesRows = [];
+        $expenseRows = [];
+        foreach ($rows as $k => $r) {
+            $salesRows[] = [
+                $this->periodLabel($k, $c['f']['group']),
+                $this->num0($r['orders']),
+                $this->money0($r['total']),
+                $this->money($r['paid']),
+                $this->money($r['total'] - $r['paid']),
+            ];
+            $expenseRows[] = [
+                $this->periodLabel($k, $c['f']['group']),
+                $this->num0($r['entries']),
+                $this->money0($r['expenses']),
+            ];
+        }
 
         return [
             'description' => 'A one-page summary of how the business did in this period, compared with the period just before it.',
             'kpis' => $kpis,
             'insights' => $insights,
             'charts' => [
-                $this->chart('Sales vs expenses (' . strtolower($c['f']['group_label']) . ')', 'bar', $this->shortLabels($c), [
+                $this->chart('Sales (' . strtolower($c['f']['group_label']) . ')', 'bar', $this->shortLabels($c), [
                     ['label' => 'Sales', 'data' => array_column($rows, 'total'), 'tone' => 'maroon'],
-                    ['label' => 'Expenses', 'data' => array_column($rows, 'expenses'), 'tone' => 'amber', 'type' => 'line'],
+                ], 'money', ['wide' => true]),
+                $this->chart('Expenses (' . strtolower($c['f']['group_label']) . ')', 'line', $this->shortLabels($c), [
+                    ['label' => 'Expenses', 'data' => array_column($rows, 'expenses'), 'tone' => 'amber'],
                 ], 'money', ['wide' => true]),
                 $this->chart(
                     'Orders by status',
@@ -667,7 +685,22 @@ class ReportService
                     'money'
                 ),
             ],
-            'tables' => [],
+            'tables' => [
+                $this->table(
+                    'Sales breakdown',
+                    ['Period', '>Orders', '>Sales', '>Collected', '>Outstanding'],
+                    $salesRows,
+                    null,
+                    'Sales is shown separately from expenses.'
+                ),
+                $this->table(
+                    'Expenses breakdown',
+                    ['Period', '>Entries', '>Expenses'],
+                    $expenseRows,
+                    null,
+                    'Expenses are shown separately from sales.'
+                ),
+            ],
         ];
     }
 
@@ -691,27 +724,25 @@ class ReportService
     {
         $g = $c['f']['group'];
         $rows = $this->periodRows($c);
-        $t = ['orders' => 0, 'units' => 0, 'gas' => 0.0, 'cyl' => 0.0, 'total' => 0.0, 'paid' => 0.0, 'expenses' => 0.0, 'cancelled' => 0];
-        $out = [];
+        $t = ['orders' => 0, 'units' => 0, 'gas' => 0.0, 'cyl' => 0.0, 'total' => 0.0, 'paid' => 0.0, 'cancelled' => 0];
+        $salesOut = [];
         foreach ($rows as $k => $r) {
             foreach ($t as $key => $_) {
                 $t[$key] += $r[$key];
             }
-            $out[] = [
+            $salesOut[] = [
                 $this->periodLabel($k, $g),
                 $this->num0($r['orders']),
                 $this->num0($r['units']),
                 $this->money0($r['gas']),
                 $this->money0($r['cyl']),
                 $this->money0($r['total']),
-                $this->money0($r['paid']),
-                $this->money0($r['total'] - $r['paid']),
-                $this->money0($r['expenses']),
-                $this->money0($r['total'] - $r['expenses']),
+                $this->money($r['paid']),
+                $this->money($r['total'] - $r['paid']),
                 $this->num0($r['cancelled']),
             ];
         }
-        $footer = [
+        $salesFooter = [
             'Total',
             $this->num($t['orders']),
             $this->num($t['units']),
@@ -720,8 +751,6 @@ class ReportService
             $this->money($t['total']),
             $this->money($t['paid']),
             $this->money($t['total'] - $t['paid']),
-            $this->money($t['expenses']),
-            $this->money($t['total'] - $t['expenses']),
             $this->num($t['cancelled'])
         ];
 
@@ -734,7 +763,7 @@ class ReportService
         $active = count(array_filter($rows, fn($r) => $r['orders'] > 0));
 
         return [
-            'description' => $c['f']['group_label'] . ' sales, collections, expenses and net income. Change "Group by" above to switch between daily, weekly and monthly.',
+            'description' => $c['f']['group_label'] . ' sales and collections. Change "Group by" above to switch between daily, weekly and monthly.',
             'kpis' => [
                 $this->kpi('Total sales', $this->money($t['total'])),
                 $this->kpi('Orders', $this->num($t['orders']), $t['orders'] ? 'Average ' . $this->money($t['total'] / $t['orders']) : null),
@@ -747,22 +776,17 @@ class ReportService
                 $this->kpi('Active ' . $g . 's', $active . ' of ' . count($rows), 'with at least one order'),
             ],
             'charts' => [
-                $this->chart('Sales vs expenses', 'bar', $this->shortLabels($c), [
+                $this->chart('Sales per ' . $g, 'bar', $this->shortLabels($c), [
                     ['label' => 'Sales', 'data' => array_column($rows, 'total'), 'tone' => 'maroon'],
-                    ['label' => 'Expenses', 'data' => array_column($rows, 'expenses'), 'tone' => 'amber', 'type' => 'line'],
                 ], 'money', ['wide' => true]),
-                $this->chart('Orders vs cancelled', 'bar', $this->shortLabels($c), [
-                    ['label' => 'Orders', 'data' => array_column($rows, 'orders'), 'tone' => 'maroon'],
-                    ['label' => 'Cancelled', 'data' => array_column($rows, 'cancelled'), 'tone' => 'red'],
-                ]),
             ],
             'tables' => [
                 $this->table(
-                    $c['f']['group_label'] . ' summary',
-                    ['Period', '>Orders', '>Gas units', '>Gas sales', '>Cylinder sales', '>Total sales', '>Collected', '>Outstanding', '>Expenses', '>Net', '>Cancelled'],
-                    $out,
-                    $footer,
-                    'Net = total sales − expenses for that period. A dash means zero.'
+                    $c['f']['group_label'] . ' sales',
+                    ['Period', '>Orders', '>Gas units', '>Gas sales', '>Cylinder sales', '>Total sales', '>Collected', '>Outstanding', '>Cancelled'],
+                    $salesOut,
+                    $salesFooter,
+                    'A dash means zero sales or no activity for that period.'
                 ),
             ],
         ];
@@ -1298,9 +1322,9 @@ class ReportService
 
         $methodRows = [];
         foreach ($byMethod as $m => $r) {
-            $methodRows[] = [strtoupper($m), $this->num($r['n']), $this->money($r['total']), $this->money($r['paid']), $this->money0($r['total'] - $r['paid']), $this->pct($r['total'], $total)];
+            $methodRows[] = [strtoupper($m), $this->num($r['n']), $this->money($r['total']), $this->money($r['paid']), $this->money($r['total'] - $r['paid']), $this->pct($r['total'], $total)];
         }
-        $methodFooter = ['Total', $this->num(count($sales)), $this->money($total), $this->money($c['collected']), $this->money0($total - $c['collected']), $total > 0 ? '100.0%' : '—'];
+        $methodFooter = ['Total', $this->num(count($sales)), $this->money($total), $this->money($c['collected']), $this->money($total - $c['collected']), $total > 0 ? '100.0%' : '—'];
 
         $statusRows = [];
         foreach ($byStatus as $s => $r) {
@@ -1562,7 +1586,7 @@ class ReportService
         $rows = $this->periodRows($c);
         $periodRows = [];
         foreach ($rows as $k => $r) {
-            $periodRows[] = [$this->periodLabel($k, $g), $this->num0($r['entries']), $this->money0($r['expenses']), $this->money0($r['total']), $this->pct($r['expenses'], $r['total'])];
+            $periodRows[] = [$this->periodLabel($k, $g), $this->num($r['entries']), $this->money($r['expenses'])];
         }
 
         $largest = $expenses;
@@ -1587,21 +1611,20 @@ class ReportService
         $topCat = $byCat ? array_key_first($byCat) : null;
 
         return [
-            'description' => 'Where the money went: expenses by category and by period, compared with sales.',
+            'description' => 'Where the money went: expenses by category and by period.',
             'kpis' => [
                 $this->kpi('Total expenses', $this->money($total), $this->delta($total, $c['d']['previous']['expenses'])),
                 $this->kpi('Entries', $this->num($n), $n ? 'Average ' . $this->money($total / $n) : null),
-                $this->kpi('% of sales', $this->pct($total, $sales), 'Sales: ' . $this->money($sales), $sales > 0 && $total > $sales ? 'red' : 'default'),
                 $this->kpi('Biggest category', $topCat ?? '—', $topCat ? $this->money($byCat[$topCat]['total']) : null, 'yellow'),
             ],
             'insights' => $insights,
             'charts' => [
                 $this->chart('Expenses by category', 'doughnut', array_keys($byCat), [['label' => 'Expenses', 'data' => array_column($byCat, 'total')]], 'money'),
-                $this->chart('Expenses per ' . $g, 'bar', $this->shortLabels($c), [['label' => 'Expenses', 'data' => array_column($rows, 'expenses'), 'tone' => 'amber']], 'money', ['wide' => true]),
+                $this->chart('Expenses per ' . $g, 'line', $this->shortLabels($c), [['label' => 'Expenses', 'data' => array_column($rows, 'expenses'), 'tone' => 'amber']], 'money', ['wide' => true]),
             ],
             'tables' => [
                 $this->table('By category', ['Category', '>Entries', '>Total', '>% of expenses', '>Average'], $catRows, $catFooter),
-                $this->table(ucfirst($g) . ' breakdown', ['Period', '>Entries', '>Expenses', '>Sales', '>Expenses % of sales'], $periodRows),
+                $this->table(ucfirst($g) . ' expense breakdown', ['Period', '>Entries', '>Expenses'], $periodRows),
                 $this->table('Largest expenses', ['Date', 'Category', '>Amount', 'Note'], $largestRows),
             ],
         ];

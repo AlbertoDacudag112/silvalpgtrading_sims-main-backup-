@@ -30,6 +30,9 @@ class Order extends Model
         'delivered_at',
         'created_by',
         'notes',
+        'cancelled_reason',
+        'cancelled_at',
+        'cancelled_by',
     ];
 
     protected function casts(): array
@@ -39,6 +42,7 @@ class Order extends Model
             'scheduled_delivery_date' => 'date',
             'paid_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'subtotal' => 'decimal:2',
             'cylinder_fee_total' => 'decimal:2',
         ];
@@ -72,6 +76,11 @@ class Order extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function canceller()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     public function deliveryStaff()
@@ -108,7 +117,15 @@ class Order extends Model
 
     public function getInvoiceNumberAttribute(): ?string
     {
-        return $this->order_code ? 'INV-' . substr($this->order_code, 4) : null;
+        if (! $this->order_code) {
+            return null;
+        }
+
+        $suffix = str_contains($this->order_code, '-')
+            ? substr($this->order_code, strpos($this->order_code, '-') + 1)
+            : substr($this->order_code, 4);
+
+        return 'INV-' . $suffix;
     }
 
     /** Pick-up orders have no address in the database; show "Store pickup" like before. */

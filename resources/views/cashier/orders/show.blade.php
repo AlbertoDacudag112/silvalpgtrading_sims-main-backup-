@@ -131,13 +131,25 @@
             </div>
             @endif
 
-            @if(!in_array($order->status, ['completed', 'cancelled']))
+            @if($order->status === 'cancelled')
             <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-                <h2 class="font-semibold text-gray-900 mb-3">Cancel Order</h2>
+                <h2 class="font-semibold text-gray-900 mb-3">4W2H Cancellation Record</h2>
+                <dl class="space-y-2 text-xs text-gray-600">
+                    <div><dt class="font-medium text-gray-800">What</dt><dd>{{ $order->order_code }} — ₱{{ number_format($order->grand_total, 2) }}</dd></div>
+                    <div><dt class="font-medium text-gray-800">Why</dt><dd>{{ $order->cancelled_reason ?: 'No reason provided' }}</dd></div>
+                    <div><dt class="font-medium text-gray-800">When</dt><dd>{{ $order->cancelled_at?->format('M j, Y g:i A') ?: 'Not recorded' }}</dd></div>
+                    <div><dt class="font-medium text-gray-800">Who</dt><dd>{{ $order->canceller->name ?? 'Not recorded' }}</dd></div>
+                    <div><dt class="font-medium text-gray-800">How</dt><dd>Stock items returned through the order cancellation ledger.</dd></div>
+                    <div><dt class="font-medium text-gray-800">How much</dt><dd>₱{{ number_format($order->grand_total, 2) }}</dd></div>
+                </dl>
+            </div>
+            @else
+            <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                <h2 class="font-semibold text-gray-900 mb-3">{{ $order->status === 'completed' ? 'Void Sales Transaction' : 'Cancel Order' }}</h2>
                 <form method="POST" action="{{ route('cashier.orders.cancel', $order) }}"
-                    onsubmit="return confirm('Cancel this order and restock the items?');" class="space-y-3">
+                    onsubmit="return confirm('{{ $order->status === 'completed' ? 'Void this sales transaction and restock the items?' : 'Cancel this order and restock the items?' }}');" class="space-y-3">
                     @csrf
-                    <input type="text" name="reason" value="{{ old('reason') }}" placeholder="Reason (optional)"
+                    <input type="text" name="reason" value="{{ old('reason') }}" required minlength="3" placeholder="Why is this transaction being voided/cancelled?"
                         class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
                     <div>
                         <input type="password" name="owner_password" required autocomplete="off" placeholder="Owner password"
@@ -147,7 +159,7 @@
                         @enderror
                     </div>
                     <button type="submit" class="w-full bg-status-danger-bg hover:bg-red-200 text-status-danger text-sm font-medium px-4 py-2.5 rounded-lg">
-                        Cancel Order
+                        {{ $order->status === 'completed' ? 'Void Sales Transaction' : 'Cancel Order' }}
                     </button>
                 </form>
             </div>

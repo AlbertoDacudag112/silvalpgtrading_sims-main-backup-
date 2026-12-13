@@ -101,7 +101,8 @@
                         <input type="text" name="contact_last_name" x-model="form.contact_last_name" maxlength="100" class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
                     </div>
                     <div>
-                        <input type="text" name="phone" x-model="form.phone"
+                        <label for="supplier-phone" class="mb-1 block text-xs font-medium text-gray-600">Contact number</label>
+                        <input id="supplier-phone" type="text" name="phone" x-model="form.phone"
                             inputmode="numeric" pattern="[0-9]*" maxlength="11"
                             oninput="this.value = this.value.replace(/[^0-9]/g, '')"
                             class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
