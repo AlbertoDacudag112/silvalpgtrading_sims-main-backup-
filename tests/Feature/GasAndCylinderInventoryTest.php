@@ -564,7 +564,9 @@ it('renders cylinder sizes and gas products linked to them', function () {
     $this->actingAs($user)
         ->get(route('admin.inventory.index'))
         ->assertOk()
-        ->assertSee('Gas ₱950.00')
+        ->assertSee('Selling ₱950.00')
+        ->assertSee('Profit:')
+        ->assertSee('Margin:')
         ->assertSee('Manage cylinders');
 
     $this->get(route('admin.inventory.create'))

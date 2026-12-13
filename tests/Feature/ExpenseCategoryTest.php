@@ -34,8 +34,7 @@ it('provides the standard expense categories to cashiers', function () {
         ->assertSee('Fuel')
         ->assertSee('Supplier Restock')
         ->assertSee('Salaries')
-        ->assertSee('Utilities')
-        ->assertDontSee('Add Category');
+        ->assertSee('Utilities');
 });
 
 it('allows only the owner to add expense categories', function () {

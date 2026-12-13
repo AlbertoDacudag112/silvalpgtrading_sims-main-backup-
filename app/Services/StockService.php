@@ -73,7 +73,10 @@ class StockService
 
         if ($change < 0) {
             $product = $product->fresh();
-            if ((int) $product->current_stock === 0) {
+            $afterStock = (int) $movement->stock_after;
+            $beforeStock = $afterStock - $change;
+            $reorderLevel = (int) $product->reorder_level;
+            if ($afterStock === 0 && $beforeStock > 0) {
                 DB::afterCommit(function () use ($product) {
                     app(Notifier::class)->notifyInventory(
                         'Out of stock',
@@ -81,7 +84,7 @@ class StockService
                         'error'
                     );
                 });
-            } elseif ((int) $product->current_stock <= (int) $product->reorder_level) {
+            } elseif ($afterStock > 0 && $afterStock <= $reorderLevel && $beforeStock > $reorderLevel) {
                 DB::afterCommit(function () use ($product) {
                     app(Notifier::class)->notifyInventory(
                         'Low stock',
