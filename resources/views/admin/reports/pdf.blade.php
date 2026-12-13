@@ -129,6 +129,11 @@
             width: 81%;
         }
 
+        .framework tr,
+        .header-meta tr {
+            page-break-inside: avoid;
+        }
+
         .kpi-grid {
             width: 100%;
             border-collapse: separate;
@@ -143,6 +148,30 @@
             padding: 6px 7px;
             vertical-align: top;
             background: #fafafa;
+        }
+
+        .kpi-grid tr {
+            page-break-inside: avoid;
+        }
+
+        .kpi-card {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .kpi-card td {
+            width: 100%;
+            border: 0;
+            padding: 0;
+        }
+
+        .kpi-grid thead th {
+            background: #7a1f24;
+            color: #ffffff;
+            padding: 5px 7px;
+            text-align: left;
+            font-size: 8.5px;
         }
 
         .kpi-label {
@@ -203,6 +232,34 @@
             white-space: normal;
             overflow-wrap: anywhere;
             border-right: 1px solid #a65a5f;
+            page-break-inside: avoid;
+        }
+
+        table.data thead {
+            display: table-header-group;
+        }
+
+        table.data thead th.table-title {
+            background: #7a1f24;
+            color: #ffffff;
+            padding: 6px 7px;
+            text-align: left;
+            font-size: 8.5px;
+        }
+
+        table.data thead th.table-description {
+            background: #f8fafc;
+            color: #6b7280;
+            border: 1px solid #e5e7eb;
+            padding: 4px 7px;
+            text-align: left;
+            font-size: 7px;
+            font-style: italic;
+        }
+
+        table.data tbody tr,
+        table.data tfoot tr,
+        table.data thead tr {
             page-break-inside: avoid;
         }
 
@@ -326,15 +383,21 @@
         </table>
 
         @if(!empty($section['kpis']))
-        <h3>Summary</h3>
         <table class="kpi-grid">
+            <thead>
+                <tr>
+                    <th colspan="4">Summary</th>
+                </tr>
+            </thead>
             @foreach(array_chunk($section['kpis'], 4) as $row)
             <tr>
                 @foreach($row as $kpi)
                 <td>
-                    <div class="kpi-label">{{ $kpi['label'] }}</div>
-                    <div class="kpi-value">{{ $kpi['value'] }}</div>
-                    @if($kpi['sub'])<div class="kpi-sub">{{ $kpi['sub'] }}</div>@endif
+                    <table class="kpi-card">
+                        <tr><td class="kpi-label">{{ $kpi['label'] }}</td></tr>
+                        <tr><td class="kpi-value">{{ $kpi['value'] }}</td></tr>
+                        @if($kpi['sub'])<tr><td class="kpi-sub">{{ $kpi['sub'] }}</td></tr>@endif
+                    </table>
                 </td>
                 @endforeach
                 @for($pad = count($row); $pad < 4; $pad++)<td></td>@endfor
@@ -351,10 +414,16 @@
         @endif
 
         @foreach($section['tables'] as $table)
-        <h3>{{ $table['title'] }}</h3>
-        @if(!empty($table['note']))<p class="table-note">{{ $table['note'] }}</p>@endif
         @if(empty($table['rows']))
-        <p class="empty">No records in this period.</p>
+        <table class="data {{ count($table['columns']) > 6 ? 'compact' : '' }}">
+            <thead>
+                <tr><th class="table-title" colspan="{{ count($table['columns']) }}">{{ $table['title'] }}</th></tr>
+                @if(!empty($table['note']))<tr><th class="table-description" colspan="{{ count($table['columns']) }}">{{ $table['note'] }}</th></tr>@endif
+            </thead>
+            <tbody>
+                <tr><td class="empty" colspan="{{ count($table['columns']) }}">No records in this period.</td></tr>
+            </tbody>
+        </table>
         @else
         <table class="data {{ count($table['columns']) > 6 ? 'compact' : '' }}">
             @if($table['title'] === 'Stock movement by reason')
@@ -382,6 +451,14 @@
             </colgroup>
             @endif
             <thead>
+                <tr>
+                    <th class="table-title" colspan="{{ count($table['columns']) }}">{{ $table['title'] }}</th>
+                </tr>
+                @if(!empty($table['note']))
+                <tr>
+                    <th class="table-description" colspan="{{ count($table['columns']) }}">{{ $table['note'] }}</th>
+                </tr>
+                @endif
                 <tr>
                     @foreach($table['columns'] as $column)
                     <th class="{{ $column['align'] === 'right' ? 'right' : '' }}">{{ $column['label'] }}</th>
