@@ -345,7 +345,7 @@ class ReportService
     }
     private function money0(float $v): string
     {
-        return abs($v) < 0.005 ? '—' : $this->money($v);
+        return $this->money($v);
     }
     private function num(int|float $v): string
     {
@@ -353,11 +353,11 @@ class ReportService
     }
     private function num0(int|float $v): string
     {
-        return $v == 0 ? '—' : number_format($v);
+        return number_format($v);
     }
     private function pct(float $part, float $whole): string
     {
-        return $whole > 0 ? number_format($part / $whole * 100, 1) . '%' : '—';
+        return $whole > 0 ? number_format($part / $whole * 100, 1) . '%' : '0.0%';
     }
     private function human(?string $s): string
     {

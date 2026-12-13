@@ -212,7 +212,11 @@
                 @foreach($table['rows'] as $row)
                 <tr>
                     @foreach($row as $ci => $cell)
-                    <td class="{{ $table['columns'][$ci]['align'] === 'right' ? 'r' : '' }}">{{ is_array($cell) ? $cell['t'] : $cell }}</td>
+                        @php
+                            $pdfCell = is_array($cell) ? $cell['t'] : $cell;
+                            $pdfCell = str_replace('—', '0', (string) $pdfCell);
+                        @endphp
+                        <td class="{{ $table['columns'][$ci]['align'] === 'right' ? 'r' : '' }}">{{ $pdfCell }}</td>
                     @endforeach
                 </tr>
                 @endforeach
