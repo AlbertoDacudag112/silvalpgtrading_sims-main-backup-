@@ -113,6 +113,18 @@ $input = 'rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-
         </p>
     </div>
 
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-5">
+        <h3 class="text-sm font-semibold text-gray-900 mb-3">4W2H Report Details</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+            <div><span class="block text-xs font-medium text-gray-500">Who</span><span class="text-gray-800">{{ auth()->user()?->name ?? 'System' }} · record creators shown in line items</span></div>
+            <div><span class="block text-xs font-medium text-gray-500">What</span><span class="text-gray-800">{{ $report['title'] }} · transaction details and categories</span></div>
+            <div><span class="block text-xs font-medium text-gray-500">When</span><span class="text-gray-800">{{ now()->format('M j, Y g:i A') }} · {{ $f['from'] }} to {{ $f['to'] }}</span></div>
+            <div><span class="block text-xs font-medium text-gray-500">Where</span><span class="text-gray-800">Silva LPG Trading, Davao City · Reports module</span></div>
+            <div><span class="block text-xs font-medium text-gray-500">How</span><span class="text-gray-800">{{ $f['type'] === 'payments' ? 'Payment method / payment status' : 'Sales, expense, or report transaction type' }}</span></div>
+            <div><span class="block text-xs font-medium text-gray-500">How Much</span><span class="text-gray-800">Amounts, quantities, counts, and totals</span></div>
+        </div>
+    </div>
+
     {{-- ============ KPI cards ============ --}}
     @if(!empty($report['kpis']))
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">

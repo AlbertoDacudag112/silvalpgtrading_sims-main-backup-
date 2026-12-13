@@ -155,7 +155,7 @@ class ReportService
             ->leftJoin('expense_categories', 'expense_categories.id', '=', 'expenses.expense_category_id')
             ->whereDate('expenses.expense_date', '>=', $from)
             ->whereDate('expenses.expense_date', '<=', $to)
-            ->select('expenses.id', 'expenses.amount', 'expenses.expense_date', 'expenses.note')
+            ->select('expenses.id', 'expenses.amount', 'expenses.expense_date', 'expenses.note', 'expenses.created_by', 'expenses.created_at')
             ->selectRaw("COALESCE(expense_categories.name, 'Uncategorized') as category")
             ->orderBy('expenses.expense_date')
             ->get()->map(fn($r) => (array) $r)->all();
@@ -170,6 +170,8 @@ class ReportService
         $userIds = array_values(array_unique(array_filter(array_merge(
             array_column($orders, 'assigned_delivery_id'),
             array_column($orders, 'cancelled_by'),
+            array_column($orders, 'created_by'),
+            array_column($expenses, 'created_by'),
         ))));
         $users = $userIds
             ? User::whereIn('id', $userIds)->get()->mapWithKeys(fn($u) => [$u->id => $u->name])->all()
@@ -761,12 +763,37 @@ class ReportService
             }
         }
         $active = count(array_filter($rows, fn($r) => $r['orders'] > 0));
+        $saleDetailRows = [];
+        foreach ($c['sales'] as $order) {
+            $quantity = $this->sumBy(
+                array_filter($c['saleItems'], fn($item) => (int) ($item['order_id'] ?? 0) === (int) $order['id']),
+                fn($item) => (int) $item['quantity']
+            );
+            $customer = $c['d']['customers'][$order['customer_id'] ?? 0]['name'] ?? 'Walk-in customer';
+            $creator = $c['d']['users'][$order['created_by'] ?? 0] ?? 'Unknown';
+            $createdAt = ! empty($order['created_at'])
+                ? date('M j, Y g:i A', strtotime((string) $order['created_at']))
+                : date('M j, Y', strtotime($this->day($order['order_date'])));
+            $saleDetailRows[] = [
+                $order['order_code'] ?? ('ORD-' . str_pad((string) $order['id'], 3, '0', STR_PAD_LEFT)),
+                date('M j, Y', strtotime($this->day($order['order_date']))),
+                $createdAt,
+                $customer,
+                $creator,
+                $this->human($order['fulfillment_type'] ?? 'delivery'),
+                strtoupper((string) ($order['payment_method'] ?? 'N/A')),
+                $this->isPaid($order) ? 'Paid in full' : 'Outstanding',
+                $this->num((int) $quantity),
+                $this->money($this->amt($order)),
+            ];
+        }
 
         return [
             'description' => $c['f']['group_label'] . ' sales and collections. Change "Group by" above to switch between daily, weekly and monthly.',
             'kpis' => [
                 $this->kpi('Total sales', $this->money($t['total'])),
                 $this->kpi('Orders', $this->num($t['orders']), $t['orders'] ? 'Average ' . $this->money($t['total'] / $t['orders']) : null),
+                $this->kpi('Net after expenses', $this->money($t['total'] - $c['expensesTotal']), 'Total sales minus recorded expenses', $t['total'] - $c['expensesTotal'] >= 0 ? 'green' : 'red'),
                 $this->kpi(
                     'Best ' . $g,
                     $best !== null && $rows[$best]['total'] > 0 ? $this->periodLabel($best, $g, true) : '—',
@@ -787,6 +814,13 @@ class ReportService
                     $salesOut,
                     $salesFooter,
                     'A dash means zero sales or no activity for that period.'
+                ),
+                $this->table(
+                    'Sales line items',
+                    ['Order', 'Sale date', 'Created at', 'Customer', 'Created by', 'Type', 'Payment', 'Status', '>Qty', '>Amount'],
+                    $saleDetailRows,
+                    null,
+                    'What: transaction; Who: customer and record creator; When: sale and creation date/time; Where: Sales module; How: fulfillment and payment; How much: quantity and amount.'
                 ),
             ],
         ];
@@ -1592,8 +1626,20 @@ class ReportService
         $largest = $expenses;
         usort($largest, fn($a, $b) => (float) $b['amount'] <=> (float) $a['amount']);
         $largestRows = [];
-        foreach (array_slice($largest, 0, 10) as $e) {
-            $largestRows[] = [date('M j, Y', strtotime($this->day($e['expense_date']))), $e['category'], $this->money((float) $e['amount']), ($e['note'] ?? '') !== '' ? $e['note'] : '—'];
+        foreach ($largest as $e) {
+            $creator = $c['d']['users'][$e['created_by'] ?? 0] ?? 'Unknown';
+            $createdAt = ! empty($e['created_at'])
+                ? date('M j, Y g:i A', strtotime((string) $e['created_at']))
+                : date('M j, Y', strtotime($this->day($e['expense_date'])));
+            $largestRows[] = [
+                'EXP-' . str_pad((string) $e['id'], 6, '0', STR_PAD_LEFT),
+                date('M j, Y', strtotime($this->day($e['expense_date']))),
+                $createdAt,
+                $e['category'],
+                $creator,
+                $this->money((float) $e['amount']),
+                ($e['note'] ?? '') !== '' ? $e['note'] : 'No note',
+            ];
         }
 
         $insights = [];
@@ -1616,6 +1662,7 @@ class ReportService
                 $this->kpi('Total expenses', $this->money($total), $this->delta($total, $c['d']['previous']['expenses'])),
                 $this->kpi('Entries', $this->num($n), $n ? 'Average ' . $this->money($total / $n) : null),
                 $this->kpi('Biggest category', $topCat ?? '—', $topCat ? $this->money($byCat[$topCat]['total']) : null, 'yellow'),
+                $this->kpi('Net after expenses', $this->money($sales - $total), 'Sales minus expenses', $sales - $total >= 0 ? 'green' : 'red'),
             ],
             'insights' => $insights,
             'charts' => [
@@ -1625,7 +1672,13 @@ class ReportService
             'tables' => [
                 $this->table('By category', ['Category', '>Entries', '>Total', '>% of expenses', '>Average'], $catRows, $catFooter),
                 $this->table(ucfirst($g) . ' expense breakdown', ['Period', '>Entries', '>Expenses'], $periodRows),
-                $this->table('Largest expenses', ['Date', 'Category', '>Amount', 'Note'], $largestRows),
+                $this->table(
+                    'Expense line items',
+                    ['Expense', 'Expense date', 'Created at', 'Category', 'Created by', '>Amount', 'Note'],
+                    $largestRows,
+                    null,
+                    'What: expense and category; Who: record creator; When: expense and creation date/time; Where: Expenses module; How: expense transaction; How much: amount.'
+                ),
             ],
         ];
     }

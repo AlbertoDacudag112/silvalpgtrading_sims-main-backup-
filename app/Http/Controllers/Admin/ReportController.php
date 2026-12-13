@@ -37,9 +37,12 @@ class ReportController extends Controller
         $all = $request->query('report') === 'all';
 
         $sections = $all ? $this->reports->everything($f, $data) : [$this->reports->report($f, $data)];
+        $generatedAt = now();
+        $generatedBy = $request->user()?->name ?: 'System';
+        $reportId = 'SLT-' . strtoupper($all ? 'FULL' : $f['type']) . '-' . $generatedAt->format('YmdHis');
         $name = 'silva-lpg-' . ($all ? 'full-report' : $f['type'] . '-report') . "-{$f['from']}-to-{$f['to']}.pdf";
 
-        return Pdf::loadView('admin.reports.pdf', compact('f', 'sections', 'all'))
+        return Pdf::loadView('admin.reports.pdf', compact('f', 'sections', 'all', 'generatedBy', 'generatedAt', 'reportId'))
             ->setPaper('a4', 'landscape')
             ->download($name);
     }

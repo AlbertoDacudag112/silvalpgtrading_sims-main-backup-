@@ -430,7 +430,8 @@ it('seeds sales and expenses into reports', function () {
     $salesReport = $reports->report($salesFilters, $reports->dataset($salesFilters));
     expect($salesReport['charts'][0]['type'])->toBe('bar')
         ->and(count($salesReport['charts']))->toBe(1)
-        ->and(count($salesReport['tables']))->toBe(1);
+        ->and(count($salesReport['tables']))->toBe(2)
+        ->and($salesReport['tables'][1]['title'])->toBe('Sales line items');
 
     $expenseFilters = $reports->filters(['report' => 'expenses']);
     $expenseReport = $reports->report($expenseFilters, $reports->dataset($expenseFilters));
