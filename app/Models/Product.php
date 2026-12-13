@@ -13,6 +13,8 @@ class Product extends Model
         'name',
         'cylinder_id',
         'gas_price',
+        'cost_price',
+        'profit_margin',
         'current_stock',
         'max_capacity',
         'reorder_level',
@@ -23,6 +25,8 @@ class Product extends Model
     {
         return [
             'gas_price' => 'decimal:2',
+            'cost_price' => 'decimal:2',
+            'profit_margin' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
@@ -45,6 +49,23 @@ class Product extends Model
     public function cylinder()
     {
         return $this->belongsTo(Cylinder::class);
+    }
+
+    public function getSellingPriceAttribute(): float
+    {
+        return (float) $this->gas_price;
+    }
+
+    public function getProfitAmountAttribute(): float
+    {
+        $cost = (float) ($this->cost_price ?? 0);
+        $margin = (float) ($this->profit_margin ?? 0);
+
+        if ($cost > 0 && $margin > 0) {
+            return round($cost * ($margin / 100), 2);
+        }
+
+        return round((float) $this->gas_price - $cost, 2);
     }
 
     /**

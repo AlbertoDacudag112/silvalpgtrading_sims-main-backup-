@@ -21,7 +21,10 @@ class SupplierController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate($this->rules());
+        $validated = $request->validate($this->rules(), [], [
+            'contact_first_name' => 'First name',
+            'contact_last_name' => 'Last name',
+        ]);
 
         Supplier::create([...$validated, 'is_active' => true]);
 
@@ -30,7 +33,14 @@ class SupplierController extends Controller
 
     public function update(Request $request, Supplier $supplier)
     {
-        $validated = $request->validate($this->rules($supplier) + ['is_active' => 'required|boolean']);
+        $validated = $request->validate(
+            $this->rules($supplier) + ['is_active' => 'required|boolean'],
+            [],
+            [
+                'contact_first_name' => 'First name',
+                'contact_last_name' => 'Last name',
+            ]
+        );
 
         $supplier->update($validated);
 

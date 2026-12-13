@@ -324,6 +324,55 @@ it('shows cashier orders from lowest to highest order id', function () {
         ->and($first < $second)->toBeTrue();
 });
 
+it('calculates goods selling price and profit from cost and margin', function () {
+    $admin = inventoryTestUser('admin');
+    $cylinder = Cylinder::create([
+        'name' => 'Margin test cylinder',
+        'price' => 500,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)->post(route('admin.inventory.store'), [
+        'name' => 'Margin Test Gas',
+        'cost_price' => 1000,
+        'profit_margin' => 20,
+        'cylinder_id' => $cylinder->id,
+        'current_stock' => 5,
+        'max_capacity' => 20,
+        'reorder_level' => 5,
+    ])->assertRedirect(route('admin.inventory.index'));
+
+    $product = Product::where('name', 'Margin Test Gas')->firstOrFail();
+    expect((float) $product->cost_price)->toBe(1000.0)
+        ->and((float) $product->profit_margin)->toBe(20.0)
+        ->and((float) $product->gas_price)->toBe(1200.0)
+        ->and($product->profit_amount)->toBe(200.0);
+
+    $this->actingAs($admin)->from(route('admin.inventory.edit', $product))
+        ->put(route('admin.inventory.update', $product), [
+            'name' => 'Margin Test Gas',
+            'cost_price' => 800,
+            'profit_margin' => 25,
+            'cylinder_id' => $cylinder->id,
+            'max_capacity' => 20,
+            'reorder_level' => 5,
+        ])->assertRedirect(route('admin.inventory.index'));
+
+    expect((float) $product->fresh()->gas_price)->toBe(1000.0)
+        ->and($product->fresh()->profit_amount)->toBe(200.0);
+
+    $this->actingAs($admin)->from(route('admin.inventory.edit', $product))
+        ->put(route('admin.inventory.update', $product), [
+            'name' => 'Margin Test Gas',
+            'cost_price' => 800,
+            'profit_margin' => 1001,
+            'cylinder_id' => $cylinder->id,
+            'max_capacity' => 20,
+            'reorder_level' => 5,
+        ])
+        ->assertSessionHasErrors('profit_margin');
+});
+
 it('keeps suppliers owner-only', function () {
     $cashier = inventoryTestUser('cashier');
     $this->actingAs($cashier)->get(route('admin.suppliers.index'))->assertForbidden();
@@ -331,7 +380,11 @@ it('keeps suppliers owner-only', function () {
     $admin = inventoryTestUser('admin');
     $this->actingAs($admin)->get(route('admin.suppliers.index'))
         ->assertOk()
-        ->assertSee('Contact number');
+        ->assertSee('Contact number')
+        ->assertSee('First name')
+        ->assertSee('Last name')
+        ->assertDontSee('Contact first name')
+        ->assertDontSee('Contact last name');
 
     $this->post(route('admin.suppliers.store'), ['name' => 'New Dealer', 'contact_first_name' => 'Ana', 'contact_last_name' => 'Reyes'])
         ->assertRedirect(route('admin.suppliers.index'));

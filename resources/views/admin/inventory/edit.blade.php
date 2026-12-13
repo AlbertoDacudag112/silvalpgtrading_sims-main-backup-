@@ -1,6 +1,7 @@
 <x-app-layout title="Edit Gas" header="Edit Gas Product">
     <div class="max-w-lg bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-        <form method="POST" action="{{ route('admin.inventory.update', $product) }}" class="space-y-4">
+        <form method="POST" action="{{ route('admin.inventory.update', $product) }}" class="space-y-4"
+            x-data="{ cost: {{ (float) old('cost_price', $product->cost_price ?? $product->gas_price) }}, margin: {{ (float) old('profit_margin', $product->profit_margin ?? 20) }} }">
             @csrf
             @method('PUT')
 
@@ -10,11 +11,31 @@
                     class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
                 @error('name')<p class="text-xs text-status-danger mt-1">{{ $message }}</p>@enderror
             </div>
-            <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Gas price (₱)</label>
-                <input type="number" step="0.01" min="0" name="gas_price" value="{{ old('gas_price', $product->gas_price) }}" required
-                    class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
-                @error('gas_price')<p class="text-xs text-status-danger mt-1">{{ $message }}</p>@enderror
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="edit-cost-price" class="block text-xs font-medium text-gray-600 mb-1">Cost price (₱)</label>
+                    <input id="edit-cost-price" type="number" step="0.01" min="0" name="cost_price" x-model.number="cost" value="{{ old('cost_price', $product->cost_price ?? $product->gas_price) }}" required
+                        class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                    @error('cost_price')<p class="text-xs text-status-danger mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="edit-profit-margin" class="block text-xs font-medium text-gray-600 mb-1">Profit margin (%)</label>
+                    <input id="edit-profit-margin" type="number" step="0.01" min="0" max="1000" name="profit_margin" x-model.number="margin" value="{{ old('profit_margin', $product->profit_margin ?? 20) }}" required
+                        class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                    @error('profit_margin')<p class="text-xs text-status-danger mt-1">{{ $message }}</p>@enderror
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Profit amount per unit (₱)</label>
+                    <div class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700"
+                        x-text="'₱' + ((cost || 0) * (margin || 0) / 100).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Selling price (₱)</label>
+                    <div class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700"
+                        x-text="'₱' + ((cost || 0) * (1 + (margin || 0) / 100)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})"></div>
+                </div>
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Cylinder size</label>

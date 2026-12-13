@@ -46,6 +46,8 @@ class ProductSeeder extends Seeder
                 [
                     'cylinder_id' => $cylinder->id,
                     'gas_price' => $price,
+                    'cost_price' => round($price / 1.20, 2),
+                    'profit_margin' => 20,
                     'current_stock' => 0,
                     'max_capacity' => $max,
                     'reorder_level' => $reorder,

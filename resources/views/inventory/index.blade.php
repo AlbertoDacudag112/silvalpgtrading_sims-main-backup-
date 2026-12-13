@@ -94,7 +94,8 @@
                 <div class="flex items-start justify-between mb-2">
                     <div>
                         <h3 class="font-semibold text-gray-900">{{ $product->name }}</h3>
-                        <p class="text-xs text-gray-400">{{ $product->cylinder?->name }} · Gas ₱{{ number_format($product->gas_price, 2) }} · Cylinder ₱{{ number_format($product->cylinder?->price ?? 0, 2) }}</p>
+                        <p class="text-xs text-gray-400">{{ $product->cylinder?->name }} · Cost ₱{{ number_format($product->cost_price ?? 0, 2) }} · Selling ₱{{ number_format($product->gas_price, 2) }}</p>
+                        <p class="text-xs text-gray-500 mt-1">Profit: ₱{{ number_format($product->profit_amount, 2) }} per unit · Margin: {{ number_format($product->profit_margin ?? 0, 2) }}%</p>
                     </div>
                     <x-badge :color="$product->stock_status" :label="$product->stock_label" />
                 </div>

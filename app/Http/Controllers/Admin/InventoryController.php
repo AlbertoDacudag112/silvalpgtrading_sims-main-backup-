@@ -33,20 +33,36 @@ class InventoryController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'gas_price' => 'required|numeric|min:0',
+            'cost_price' => 'required_without:gas_price|nullable|numeric|min:0',
+            'profit_margin' => 'nullable|numeric|min:0|max:1000',
+            'gas_price' => 'required_without:cost_price|nullable|numeric|min:0',
             'cylinder_id' => 'required|exists:cylinders,id',
             'current_stock' => 'required|integer|min:0',
             'max_capacity' => 'required|integer|min:1',
             'reorder_level' => 'required|integer|min:0',
         ]);
 
+        $costPrice = (float) ($validated['cost_price'] ?? $validated['gas_price'] ?? 0);
+        $margin = (float) ($validated['profit_margin'] ?? 0);
+        $sellingPrice = round($costPrice * (1 + ($margin / 100)), 2);
+        $validated['cost_price'] = round($costPrice, 2);
+        $validated['profit_margin'] = round($margin, 2);
+        $validated['gas_price'] = $sellingPrice;
+        unset($validated['cost_price'], $validated['profit_margin']);
+
         if ($validated['current_stock'] > $validated['max_capacity']) {
             return back()->withErrors(['current_stock' => 'Starting stock cannot exceed maximum capacity.'])->withInput();
         }
 
-        DB::transaction(function () use ($validated, $request) {
+        DB::transaction(function () use ($validated, $request, $costPrice, $margin) {
             $openingStock = $validated['current_stock'];
-            $product = Product::create([...$validated, 'current_stock' => 0, 'is_active' => true]);
+            $product = Product::create([
+                ...$validated,
+                'cost_price' => round($costPrice, 2),
+                'profit_margin' => round($margin, 2),
+                'current_stock' => 0,
+                'is_active' => true,
+            ]);
 
             if ($openingStock > 0) {
                 $this->stock->in($product, $openingStock, 'opening_stock', $request->user()->id, 'Opening gas stock');
@@ -68,11 +84,20 @@ class InventoryController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'gas_price' => 'required|numeric|min:0',
+            'cost_price' => 'required_without:gas_price|nullable|numeric|min:0',
+            'profit_margin' => 'nullable|numeric|min:0|max:1000',
+            'gas_price' => 'required_without:cost_price|nullable|numeric|min:0',
             'cylinder_id' => 'required|exists:cylinders,id',
             'max_capacity' => 'required|integer|min:1',
             'reorder_level' => 'required|integer|min:0',
         ]);
+
+        $costPrice = (float) ($validated['cost_price'] ?? $validated['gas_price'] ?? 0);
+        $margin = (float) ($validated['profit_margin'] ?? $product->profit_margin ?? 0);
+        $sellingPrice = round($costPrice * (1 + ($margin / 100)), 2);
+        $validated['cost_price'] = round($costPrice, 2);
+        $validated['profit_margin'] = round($margin, 2);
+        $validated['gas_price'] = $sellingPrice;
 
         if ($validated['max_capacity'] < $product->current_stock) {
             return back()->withErrors(['max_capacity' => "Maximum capacity cannot be lower than the current stock ({$product->current_stock})."])->withInput();

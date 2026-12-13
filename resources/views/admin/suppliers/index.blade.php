@@ -31,7 +31,7 @@
                     <thead class="bg-gray-50">
                         <tr class="text-left text-gray-500 border-b border-gray-100">
                             <th class="py-3 px-4 font-medium">Supplier</th>
-                            <th class="py-3 px-4 font-medium">Contact person</th>
+                            <th class="py-3 px-4 font-medium">First / last name</th>
                             <th class="py-3 px-4 font-medium">Phone / email</th>
                             <th class="py-3 px-4 font-medium">Orders</th>
                             <th class="py-3 px-4 font-medium">Status</th>
@@ -93,12 +93,12 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-gray-600">Contact first name</label>
-                        <input type="text" name="contact_first_name" x-model="form.contact_first_name" maxlength="100" class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                        <label class="mb-1 block text-xs font-medium text-gray-600">First name</label>
+                        <input type="text" name="contact_first_name" x-model="form.contact_first_name" maxlength="100" placeholder="First name" class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
                     </div>
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-gray-600">Contact last name</label>
-                        <input type="text" name="contact_last_name" x-model="form.contact_last_name" maxlength="100" class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
+                        <label class="mb-1 block text-xs font-medium text-gray-600">Last name</label>
+                        <input type="text" name="contact_last_name" x-model="form.contact_last_name" maxlength="100" placeholder="Last name" class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">
                     </div>
                     <div>
                         <label for="supplier-phone" class="mb-1 block text-xs font-medium text-gray-600">Contact number</label>
