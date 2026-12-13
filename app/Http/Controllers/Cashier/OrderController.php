@@ -29,7 +29,7 @@ class OrderController extends Controller
             $query->search($search);
         }
 
-        $orders = $query->latest()->paginate(15)->withQueryString();
+        $orders = $query->orderBy('order_code')->paginate(15)->withQueryString();
         $products = Product::with('cylinder')->where('is_active', true)->orderBy('name')->get();
 
         return view('cashier.orders.index', compact('orders', 'products'));

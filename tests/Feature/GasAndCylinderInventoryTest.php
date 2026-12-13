@@ -294,6 +294,36 @@ it('lets the cashier order and check in stock from a supplier through the pages'
     $this->post(route('stock.out', $product), ['quantity' => 1, 'reason' => 'sale'])->assertSessionHasErrors('reason');
 });
 
+it('shows cashier orders from lowest to highest order id', function () {
+    [$product] = createInventoryTestProduct(20);
+    $cashier = inventoryTestUser('cashier');
+    $service = app(OrderService::class);
+
+    $service->createOrder(
+        inventoryTestCustomer('First', 'Customer', '09170000101'),
+        inventoryTestItems($product, true, 1),
+        'Test address',
+        'cash',
+        $cashier->id,
+    );
+    $service->createOrder(
+        inventoryTestCustomer('Second', 'Customer', '09170000102'),
+        inventoryTestItems($product, true, 1),
+        'Test address',
+        'cash',
+        $cashier->id,
+    );
+
+    $response = $this->actingAs($cashier)->get(route('cashier.orders.index'));
+
+    $response->assertOk();
+    $first = strpos($response->getContent(), 'ORD-001');
+    $second = strpos($response->getContent(), 'ORD-002');
+    expect($first)->not->toBeFalse()
+        ->and($second)->not->toBeFalse()
+        ->and($first < $second)->toBeTrue();
+});
+
 it('keeps suppliers owner-only', function () {
     $cashier = inventoryTestUser('cashier');
     $this->actingAs($cashier)->get(route('admin.suppliers.index'))->assertForbidden();
