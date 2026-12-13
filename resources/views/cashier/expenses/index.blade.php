@@ -112,7 +112,7 @@
                             <button type="button" x-on:click="editing = true"
                                 class="text-xs font-medium text-maroon-700 hover:underline">Edit</button>
                             <form method="POST" action="{{ route('cashier.expenses.categories.destroy', $category) }}"
-                                onsubmit="return confirm('Delete this category?');">
+                                data-confirm="Delete this category?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-status-danger text-xs hover:underline">Delete</button>
                             </form>

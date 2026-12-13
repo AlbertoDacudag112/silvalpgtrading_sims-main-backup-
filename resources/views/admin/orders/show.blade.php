@@ -16,7 +16,7 @@
                 @elseif($order->payment_status !== 'paid_in_full' && !in_array($order->status, ['completed', 'cancelled']))
                 <p class="text-sm text-gray-600 mb-4">GCash orders must be paid before delivery assignment. Upload the customer’s GCash payment screenshot or receipt to mark this order Paid.</p>
                 <form method="POST" action="{{ route('admin.orders.gcash-receipt', $order) }}" enctype="multipart/form-data"
-                    onsubmit="return confirm('Upload this GCash receipt and mark the order Paid? Confirm that the payment was received.');" class="space-y-3">
+                    data-confirm="Upload this GCash receipt and mark the order Paid? Confirm that the payment was received." class="space-y-3">
                     @csrf
                     <label class="block text-xs font-medium text-gray-600">GCash screenshot or receipt</label>
                     <input type="file" name="payment_receipt" accept="image/*" required
@@ -84,7 +84,7 @@
                 <p class="text-sm text-status-warning mt-3">Review this photo before marking the order delivered{{ $order->payment_method === 'cash' ? ' and paid in full' : '' }}.</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
                     <form method="POST" action="{{ route('admin.orders.delivery-proof.review', $order) }}"
-                        onsubmit="return confirm('Approve this delivery photo? The order will be marked delivered{{ $order->payment_method === 'cash' ? ' and Paid in Full' : '' }}.');">
+                        data-confirm="Approve this delivery photo? The order will be marked delivered{{ $order->payment_method === 'cash' ? ' and Paid in Full' : '' }}.">
                         @csrf
                         <input type="hidden" name="decision" value="approve">
                         <button type="submit" class="w-full bg-status-success text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:opacity-90">
@@ -92,7 +92,7 @@
                         </button>
                     </form>
                     <form method="POST" action="{{ route('admin.orders.delivery-proof.review', $order) }}"
-                        onsubmit="return confirm('Deny this delivery photo? The order will stay out for delivery{{ $order->payment_method === 'cash' ? ' and remain Waiting for Payment' : '' }}.');">
+                        data-confirm="Deny this delivery photo? The order will stay out for delivery{{ $order->payment_method === 'cash' ? ' and remain Waiting for Payment' : '' }}.">
                         @csrf
                         <input type="hidden" name="decision" value="reject">
                         <input type="text" name="review_note" maxlength="500" placeholder="Reason (optional)"
@@ -133,7 +133,7 @@
                 @if($order->fulfillment_type === 'pickup' && $order->status === 'pending' && $order->payment_status !== 'paid_in_full')
                 @if($order->payment_method === 'cash')
                 <form method="POST" action="{{ route('admin.orders.pickup-paid', $order) }}" class="mt-4"
-                    onsubmit="return confirm('Confirm that payment was received and mark this pick-up order as paid and completed?');">
+                    data-confirm="Confirm that payment was received and mark this pick-up order as paid and completed?">
                     @csrf
                     <button type="submit" class="w-full bg-status-success text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:opacity-90">Mark as Paid</button>
                 </form>
@@ -186,7 +186,7 @@
             <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
                 <h2 class="font-semibold text-gray-900 mb-3">{{ $order->status === 'completed' ? 'Void Sales Transaction' : 'Cancel Order' }}</h2>
                 <form method="POST" action="{{ route('admin.orders.cancel', $order) }}"
-                    onsubmit="return confirm('{{ $order->status === 'completed' ? 'Void this sales transaction and restock the items?' : 'Cancel this order and restock the items?' }}');" class="space-y-3">
+                    data-confirm="{{ $order->status === 'completed' ? 'Void this sales transaction and restock the items?' : 'Cancel this order and restock the items?' }}" class="space-y-3">
                     @csrf
                     <input type="text" name="reason" value="{{ old('reason') }}" required minlength="3" placeholder="Why is this transaction being voided/cancelled?"
                         class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">

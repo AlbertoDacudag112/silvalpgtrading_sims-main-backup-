@@ -12,6 +12,7 @@ use App\Services\PurchaseOrderService;
 use App\Services\StockService;
 use App\Services\ReportService;
 use Database\Seeders\SalesExpenseSeeder;
+use App\Notifications\AppNotification;
 use Illuminate\Validation\ValidationException;
 
 function inventoryTestUser(string $role = 'admin'): User
@@ -322,6 +323,35 @@ it('shows cashier orders from lowest to highest order id', function () {
     expect($first)->not->toBeFalse()
         ->and($second)->not->toBeFalse()
         ->and($first < $second)->toBeTrue();
+});
+
+it('serves database notifications and marks them read', function () {
+    $admin = inventoryTestUser('admin');
+    $cashier = inventoryTestUser('cashier');
+    $admin->notify(new AppNotification(
+        'success',
+        'New order created',
+        'Cashier created order ORD-001.',
+        '/admin/orders/1',
+    ));
+
+    $this->actingAs($admin)
+        ->getJson(route('notifications.index'))
+        ->assertOk()
+        ->assertJsonPath('unread_count', 1)
+        ->assertJsonPath('items.0.title', 'New order created');
+
+    $notification = $admin->notifications()->firstOrFail();
+    $this->actingAs($admin)
+        ->postJson(route('notifications.read', $notification->id))
+        ->assertOk();
+    expect($notification->fresh()->read_at)->not->toBeNull();
+
+    $admin->notify(new AppNotification('info', 'Second notice', 'A second notice.', null));
+    $this->actingAs($admin)
+        ->postJson(route('notifications.read-all'))
+        ->assertOk();
+    expect($admin->fresh()->unreadNotifications()->count())->toBe(0);
 });
 
 it('calculates goods selling price and profit from cost and margin', function () {

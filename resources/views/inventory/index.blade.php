@@ -120,7 +120,7 @@
                         <a href="{{ route($prefix . '.inventory.logs', $product) }}" class="text-maroon-600 hover:underline">History →</a>
                         @if($isAdmin)
                         <a href="{{ route('admin.inventory.edit', $product) }}" class="text-maroon-600 hover:underline">Edit gas</a>
-                        <form method="POST" action="{{ route('admin.inventory.destroy', $product) }}" onsubmit="return confirm('Delete this gas record? Records with stock, order or supplier history cannot be deleted.');">
+                        <form method="POST" action="{{ route('admin.inventory.destroy', $product) }}" data-confirm="Delete this gas record? Records with stock, order or supplier history cannot be deleted.">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="text-status-danger hover:underline">Delete</button>

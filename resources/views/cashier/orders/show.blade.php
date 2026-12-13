@@ -94,7 +94,7 @@
                 @if($order->fulfillment_type === 'pickup' && $order->status === 'pending' && $order->payment_status !== 'paid_in_full')
                 @if($order->payment_method === 'cash')
                 <form method="POST" action="{{ route('cashier.orders.pickup-paid', $order) }}" class="mt-4"
-                    onsubmit="return confirm('Confirm that payment was received and mark this pick-up order as paid and completed?');">
+                    data-confirm="Confirm that payment was received and mark this pick-up order as paid and completed?">
                     @csrf
                     <button type="submit" class="w-full bg-status-success text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:opacity-90">Mark as Paid</button>
                 </form>
@@ -147,7 +147,7 @@
             <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
                 <h2 class="font-semibold text-gray-900 mb-3">{{ $order->status === 'completed' ? 'Void Sales Transaction' : 'Cancel Order' }}</h2>
                 <form method="POST" action="{{ route('cashier.orders.cancel', $order) }}"
-                    onsubmit="return confirm('{{ $order->status === 'completed' ? 'Void this sales transaction and restock the items?' : 'Cancel this order and restock the items?' }}');" class="space-y-3">
+                    data-confirm="{{ $order->status === 'completed' ? 'Void this sales transaction and restock the items?' : 'Cancel this order and restock the items?' }}" class="space-y-3">
                     @csrf
                     <input type="text" name="reason" value="{{ old('reason') }}" required minlength="3" placeholder="Why is this transaction being voided/cancelled?"
                         class="w-full rounded-lg border-gray-300 text-sm focus:border-maroon-500 focus:ring-maroon-500">

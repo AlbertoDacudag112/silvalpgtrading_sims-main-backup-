@@ -54,7 +54,7 @@
                                 <button type="button" class="text-maroon-600 text-xs font-medium hover:underline"
                                     x-on:click="edit({{ \Illuminate\Support\Js::from($supplier->only(['id', 'name', 'contact_first_name', 'contact_last_name', 'phone', 'email', 'address', 'is_active'])) }})">Edit</button>
                                 <form method="POST" action="{{ route('admin.suppliers.destroy', $supplier) }}" class="inline"
-                                    onsubmit="return confirm('Delete this supplier?');">
+                                    data-confirm="Delete this supplier?">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-status-danger text-xs font-medium hover:underline">Delete</button>
                                 </form>

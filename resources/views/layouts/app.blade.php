@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Dashboard' }} - Silva LPG Trading</title>
 
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -18,7 +19,7 @@
     </style>
 </head>
 
-<body class="font-sans antialiased bg-gray-50 text-gray-900" x-data="{ sidebarOpen: false }">
+<body class="font-sans antialiased bg-gray-50 text-gray-900" data-user-id="{{ auth()->id() }}" x-data="{ sidebarOpen: false }">
 
     <div class="min-h-screen flex">
 
@@ -80,26 +81,47 @@
                     </button>
                     <h1 class="text-lg font-semibold text-gray-900">{{ $header ?? ($title ?? 'Dashboard') }}</h1>
                 </div>
-                <div class="text-sm text-gray-400">{{ now()->format('l, F j, Y') }}</div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden sm:block text-sm text-gray-400">{{ now()->format('l, F j, Y') }}</div>
+                    @auth
+                    <div x-data="notificationBell()" class="relative">
+                        <button type="button" x-on:click="open = !open" class="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-maroon-600" aria-label="Notifications">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4.5-5.8V4a1.5 1.5 0 00-3 0v1.2A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0" />
+                            </svg>
+                            <span x-show="unreadCount > 0" x-text="unreadCount > 99 ? '99+' : unreadCount"
+                                class="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] leading-4 text-white"></span>
+                        </button>
+                        <div x-show="open" x-cloak x-on:click.outside="open = false" x-on:keydown.escape.window="open = false"
+                            class="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
+                            <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                                <h2 class="text-sm font-semibold text-gray-900">Notifications</h2>
+                                <button type="button" x-on:click="markAllRead()" class="text-xs font-medium text-maroon-600 hover:underline">Mark all as read</button>
+                            </div>
+                            <div class="max-h-96 overflow-y-auto">
+                                <template x-if="items.length === 0">
+                                    <p class="px-4 py-8 text-center text-sm text-gray-400">No notifications yet.</p>
+                                </template>
+                                <template x-for="item in items" :key="item.id">
+                                    <button type="button" x-on:click="openItem(item)"
+                                        class="flex w-full gap-3 border-b border-gray-50 px-4 py-3 text-left hover:bg-gray-50"
+                                        :class="item.read ? '' : 'bg-maroon-50/40'">
+                                        <span class="mt-1 h-2 w-2 shrink-0 rounded-full" :class="item.read ? 'bg-gray-300' : 'bg-red-600'"></span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm font-semibold text-gray-800" x-text="item.title"></span>
+                                            <span class="mt-0.5 block text-xs text-gray-600" x-text="item.message"></span>
+                                            <span class="mt-1 block text-[11px] text-gray-400" x-text="relativeTime(item.time)"></span>
+                                        </span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    @endauth
+                </div>
             </header>
 
             <div class="px-4 lg:px-8 pt-4">
-                @if(session('success'))
-                <div class="mb-4 flex items-center gap-2 bg-status-success-bg text-status-success text-sm font-medium px-4 py-3 rounded-lg border border-green-200">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    {{ session('success') }}
-                </div>
-                @endif
-                @if(session('error'))
-                <div class="mb-4 flex items-center gap-2 bg-status-danger-bg text-status-danger text-sm font-medium px-4 py-3 rounded-lg border border-red-200">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    {{ session('error') }}
-                </div>
-                @endif
                 @if($errors->any())
                 <div class="mb-4 bg-status-danger-bg text-status-danger text-sm px-4 py-3 rounded-lg border border-red-200">
                     <p class="font-medium mb-1">Please fix the following:</p>
@@ -119,5 +141,20 @@
     </div>
 
 </body>
+
+<script>
+window.__flash = {
+    success: @json(session('success')),
+    error: @json(session('error')),
+    warning: @json(session('warning')),
+    info: @json(session('info')),
+};
+window.addEventListener('DOMContentLoaded', function () {
+    if (!window.showToast) return;
+    ['success', 'error', 'warning', 'info'].forEach(function (type) {
+        if (window.__flash[type]) window.showToast(type, String(window.__flash[type]));
+    });
+});
+</script>
 
 </html>

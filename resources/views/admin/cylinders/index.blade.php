@@ -33,7 +33,7 @@
                 <a href="{{ route('admin.cylinders.edit', $cylinder) }}" class="text-maroon-600 hover:underline">Edit size / price</a>
                 <a href="{{ route('admin.cylinders.logs', $cylinder) }}" class="text-maroon-600 hover:underline">Audit log →</a>
                 @if($cylinder->products->isEmpty() && $cylinder->order_items_count === 0 && $cylinder->stock_movements_count === 0)
-                <form method="POST" action="{{ route('admin.cylinders.destroy', $cylinder) }}" onsubmit="return confirm('Delete this cylinder size?');">
+                <form method="POST" action="{{ route('admin.cylinders.destroy', $cylinder) }}" data-confirm="Delete this cylinder size?">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="text-status-danger hover:underline">Delete</button>

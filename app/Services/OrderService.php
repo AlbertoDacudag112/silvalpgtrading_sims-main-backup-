@@ -7,6 +7,7 @@ use App\Models\Cylinder;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -61,7 +62,7 @@ class OrderService
             throw ValidationException::withMessages(['fulfillment_type' => 'Choose delivery or pickup.']);
         }
 
-        return DB::transaction(function () use ($customerData, $items, $deliveryAddress, $paymentMethod, $createdBy, $notes, $fulfillmentType, $scheduledDeliveryDate) {
+        $order = DB::transaction(function () use ($customerData, $items, $deliveryAddress, $paymentMethod, $createdBy, $notes, $fulfillmentType, $scheduledDeliveryDate) {
             $customer = $this->findOrCreateCustomer($customerData);
 
             $subtotal = 0;
@@ -144,6 +145,18 @@ class OrderService
 
             return $order->fresh(['items.product.cylinder', 'customer']);
         });
+
+        DB::afterCommit(function () use ($order) {
+            app(Notifier::class)->notifyOrderRoles(
+                $order,
+                ['admin', 'cashier'],
+                'success',
+                'New order created',
+                "Order {$order->order_code} was created."
+            );
+        });
+
+        return $order;
     }
 
     /** A repeat customer (same phone + name) reuses their row instead of creating a duplicate. */
@@ -168,7 +181,7 @@ class OrderService
     /** Assign an order after any required GCash payment has been recorded. */
     public function assignDelivery(Order $order, int $deliveryStaffId): Order
     {
-        return DB::transaction(function () use ($order, $deliveryStaffId) {
+        $order = DB::transaction(function () use ($order, $deliveryStaffId) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status !== 'pending') {
@@ -198,12 +211,27 @@ class OrderService
 
             return $order->fresh();
         });
+
+        DB::afterCommit(function () use ($order, $deliveryStaffId) {
+            $deliveryStaff = User::find($deliveryStaffId);
+            if ($deliveryStaff) {
+                app(Notifier::class)->send(
+                    $deliveryStaff,
+                    'info',
+                    'New delivery assigned',
+                    "Order {$order->order_code} was assigned to you.",
+                    app(Notifier::class)->orderUrl($order, 'delivery')
+                );
+            }
+        });
+
+        return $order;
     }
 
     /** Mark a pending cash pickup as paid and completed. */
     public function markPickupAsPaid(Order $order): Order
     {
-        return DB::transaction(function () use ($order) {
+        $order = DB::transaction(function () use ($order) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->fulfillment_type !== 'pickup' || $order->status !== 'pending') {
@@ -234,12 +262,26 @@ class OrderService
 
             return $order->fresh();
         });
+
+        DB::afterCommit(function () use ($order) {
+            app(Notifier::class)->notifyOrderRoles(
+                $order,
+                ['admin', 'cashier'],
+                'success',
+                'Payment received',
+                "Payment for order {$order->order_code} was received."
+            );
+        });
+
+        return $order;
     }
 
     /** Cancel an order and put its gas back into stock. */
     public function cancelOrder(Order $order, int $cancelledBy, ?string $reason = null): Order
     {
-        return DB::transaction(function () use ($order, $cancelledBy, $reason) {
+        $wasCompleted = $order->status === 'completed';
+        $assignedDeliveryId = $order->assigned_delivery_id;
+        $order = DB::transaction(function () use ($order, $cancelledBy, $reason) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status === 'cancelled') {
@@ -274,5 +316,21 @@ class OrderService
 
             return $order->fresh();
         });
+
+        DB::afterCommit(function () use ($order, $cancelledBy, $reason, $wasCompleted, $assignedDeliveryId) {
+            $actorName = User::find($cancelledBy)?->name ?? 'A user';
+            $title = $wasCompleted ? 'Sales transaction voided' : 'Order cancelled';
+            $message = "{$actorName} {$title} order {$order->order_code}. Reason: " . ($reason ?: 'No reason provided');
+            $notifier = app(Notifier::class);
+            $notifier->notifyOrderRoles($order, ['admin', 'cashier'], 'warning', $title, $message);
+            if ($assignedDeliveryId) {
+                $deliveryStaff = User::find($assignedDeliveryId);
+                if ($deliveryStaff) {
+                    $notifier->send($deliveryStaff, 'warning', $title, $message, $notifier->orderUrl($order, 'delivery'));
+                }
+            }
+        });
+
+        return $order;
     }
 }

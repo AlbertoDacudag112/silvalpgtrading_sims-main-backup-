@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\Notifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -184,6 +185,16 @@ class OrderController extends Controller
             Storage::disk('public')->delete($oldPath);
         }
 
+        DB::afterCommit(function () use ($order) {
+            app(Notifier::class)->notifyOrderRoles(
+                $order,
+                ['admin', 'cashier'],
+                'success',
+                'Payment received',
+                "GCash payment was received for order {$order->order_code}.",
+            );
+        });
+
         return back()->with(
             'success',
             $order->fulfillment_type === 'pickup'
@@ -244,6 +255,27 @@ class OrderController extends Controller
         if (! $reviewed) {
             return back()->with('error', 'This order has no delivery photo awaiting review.');
         }
+
+        DB::afterCommit(function () use ($order, $validated) {
+            $deliveryStaff = $order->deliveryStaff;
+            if ($deliveryStaff) {
+                $approved = $validated['decision'] === 'approve';
+                $title = $approved ? 'Delivery photo approved' : 'Delivery photo denied';
+                $message = $approved
+                    ? "Your delivery photo for order {$order->order_code} was approved."
+                    : "Your delivery photo for order {$order->order_code} was denied.";
+                if (! empty($validated['review_note'])) {
+                    $message .= ' Review note: ' . $validated['review_note'];
+                }
+                app(Notifier::class)->send(
+                    $deliveryStaff,
+                    $approved ? 'success' : 'warning',
+                    $title,
+                    $message,
+                    app(Notifier::class)->orderUrl($order, 'delivery'),
+                );
+            }
+        });
 
         return back()->with(
             'success',

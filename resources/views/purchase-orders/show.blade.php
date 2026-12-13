@@ -102,7 +102,7 @@
             @if($order->status === 'ordered')
             <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
                 <h2 class="font-semibold text-gray-900 mb-3">Cancel this order</h2>
-                <form method="POST" action="{{ route('purchase-orders.cancel', $order) }}" onsubmit="return confirm('Cancel this supplier order? No stock will be added.');">
+                <form method="POST" action="{{ route('purchase-orders.cancel', $order) }}" data-confirm="Cancel this supplier order? No stock will be added.">
                     @csrf
                     <button type="submit" class="w-full bg-status-danger-bg hover:bg-red-200 text-status-danger text-sm font-medium px-4 py-2.5 rounded-lg">Cancel order</button>
                 </form>

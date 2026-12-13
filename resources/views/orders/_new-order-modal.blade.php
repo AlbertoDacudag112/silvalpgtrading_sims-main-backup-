@@ -21,7 +21,7 @@ $startItems = old('items')
 <x-modal name="new-order" :show="$errors->any() || request()->boolean('new')" maxWidth="4xl" focusable>
     <form method="POST" action="{{ route($storeRoute) }}"
         x-data="orderForm({{ \Illuminate\Support\Js::from($productsForJs) }}, {{ \Illuminate\Support\Js::from($startItems) }}, @js(old('fulfillment_type', 'delivery')))"
-        @submit="if (items.length === 0) { $event.preventDefault(); alert('Add at least one product.'); }"
+        @submit="if (items.length === 0) { $event.preventDefault(); showToast('warning', 'Add at least one product.'); }"
         class="flex max-h-[90vh] flex-col">
         @csrf
 

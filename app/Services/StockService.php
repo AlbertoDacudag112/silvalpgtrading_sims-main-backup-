@@ -39,7 +39,7 @@ class StockService
 
     private function move(Product $product, int $change, string $reason, ?int $userId, ?string $note, ?int $orderId, ?int $purchaseOrderId = null): StockMovement
     {
-        return DB::transaction(function () use ($product, $change, $reason, $userId, $note, $orderId, $purchaseOrderId) {
+        $movement = DB::transaction(function () use ($product, $change, $reason, $userId, $note, $orderId, $purchaseOrderId) {
             // Lock the row so two people can't change the same product's stock at once.
             $product = Product::lockForUpdate()->findOrFail($product->id);
             $newStock = $product->current_stock + $change;
@@ -70,6 +70,29 @@ class StockService
                 'created_by' => $userId,
             ]);
         });
+
+        if ($change < 0) {
+            $product = $product->fresh();
+            if ((int) $product->current_stock === 0) {
+                DB::afterCommit(function () use ($product) {
+                    app(Notifier::class)->notifyInventory(
+                        'Out of stock',
+                        "{$product->name} is now out of stock.",
+                        'error'
+                    );
+                });
+            } elseif ((int) $product->current_stock <= (int) $product->reorder_level) {
+                DB::afterCommit(function () use ($product) {
+                    app(Notifier::class)->notifyInventory(
+                        'Low stock',
+                        "{$product->name} is low on stock ({$product->current_stock} remaining).",
+                        'warning'
+                    );
+                });
+            }
+        }
+
+        return $movement;
     }
 
     private function assertQuantity(int $quantity): void

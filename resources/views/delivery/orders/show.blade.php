@@ -59,7 +59,7 @@
                 @endunless
                 <form method="POST" action="{{ route('delivery.orders.complete', $order) }}" enctype="multipart/form-data"
                       x-data="{ proofName: '', clearProof() { this.$refs.proofInput.value = ''; this.proofName = ''; } }"
-                      onsubmit="return confirm('Send this delivery photo to the admin for review?');" class="space-y-3">
+                      data-confirm="Send this delivery photo to the admin for review?" class="space-y-3">
                     @csrf
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Proof photo</label>

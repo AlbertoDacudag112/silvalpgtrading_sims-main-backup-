@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Delivery;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\Notifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class OrderController extends Controller
@@ -74,6 +76,16 @@ class OrderController extends Controller
         } else {
             $order->deliveryProof()->create($proofData);
         }
+
+        DB::afterCommit(function () use ($order) {
+            app(Notifier::class)->notifyOrderRoles(
+                $order,
+                ['admin'],
+                'info',
+                'Delivery photo submitted',
+                "A delivery photo was submitted for review for order {$order->order_code}.",
+            );
+        });
 
         return redirect()->route('delivery.orders.show', $order)
             ->with('success', 'Delivery photo sent to the admin for review. The order will be marked delivered after approval.');

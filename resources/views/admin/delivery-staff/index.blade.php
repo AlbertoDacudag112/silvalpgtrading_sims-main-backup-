@@ -50,7 +50,7 @@
                         <td class="py-3 px-4 text-right space-x-3">
                             <a href="{{ route('admin.delivery-staff.edit', $person) }}" class="text-maroon-600 text-xs font-medium hover:underline">Edit</a>
                             <form method="POST" action="{{ route('admin.delivery-staff.destroy', $person) }}"
-                                class="inline" onsubmit="return confirm('Permanently delete {{ $person->name }}\'s account? This cannot be undone.');">
+                                class="inline" data-confirm="Permanently delete {{ $person->name }}'s account? This cannot be undone.">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-status-danger text-xs font-medium hover:underline">Delete</button>
                             </form>

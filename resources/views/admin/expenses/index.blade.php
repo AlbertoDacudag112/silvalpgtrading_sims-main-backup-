@@ -134,7 +134,7 @@
                             <td class="py-2.5 px-4 text-gray-500">{{ $expense->note ?: '—' }}</td>
                             <td class="py-2.5 px-4 text-gray-500">{{ $expense->creator->name ?? '—' }}</td>
                             <td class="py-2.5 px-4 text-right">
-                                <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" onsubmit="return confirm('Delete this expense?');">
+                                <form method="POST" action="{{ route('admin.expenses.destroy', $expense) }}" data-confirm="Delete this expense?">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-status-danger text-xs hover:underline">Delete</button>
                                 </form>
@@ -174,7 +174,7 @@
                                     <button type="button" x-on:click="editing = true"
                                         class="text-xs font-medium text-maroon-700 hover:underline">Edit</button>
                                     <form method="POST" action="{{ route('admin.expenses.categories.destroy', $category) }}"
-                                        onsubmit="return confirm('Delete this category?');">
+                                        data-confirm="Delete this category?">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-status-danger text-xs hover:underline">Delete</button>
                                     </form>
