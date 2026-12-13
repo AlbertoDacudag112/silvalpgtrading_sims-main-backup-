@@ -98,6 +98,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 6px;
+            table-layout: fixed;
         }
 
         table.data thead {
@@ -110,12 +111,25 @@
             padding: 4px 5px;
             font-size: 7.5px;
             text-align: left;
+            vertical-align: bottom;
+            white-space: normal;
+            word-break: normal;
+            overflow-wrap: anywhere;
         }
 
         table.data td {
             padding: 4px 5px;
             border-bottom: 1px solid #f0f0f0;
             font-size: 7.5px;
+            vertical-align: top;
+            white-space: normal;
+            word-break: normal;
+            overflow-wrap: anywhere;
+        }
+
+        table.data tbody tr,
+        table.data tfoot tr {
+            page-break-inside: avoid;
         }
 
         table.data tr:nth-child(even) td {
@@ -128,8 +142,27 @@
             border-top: 1px solid #9ca3af;
         }
 
+        table.data.compact th {
+            padding: 3px 2.5px;
+            font-size: 6.2px;
+        }
+
+        table.data.compact td {
+            padding: 3px 2.5px;
+            font-size: 6.2px;
+        }
+
         .r {
             text-align: right;
+            white-space: nowrap;
+        }
+
+        .chart-detail-label {
+            width: 34%;
+        }
+
+        .chart-detail-value {
+            width: 33%;
         }
 
         .note {
@@ -200,7 +233,7 @@
         @if(empty($table['rows']))
         <p class="empty">No records in this period.</p>
         @else
-        <table class="data">
+        <table class="data {{ count($table['columns']) > 6 ? 'compact' : '' }}">
             <thead>
                 <tr>
                     @foreach($table['columns'] as $col)
@@ -241,17 +274,17 @@
         @if($chart['empty'])
         <p class="empty">No data for this chart in this period.</p>
         @else
-        <table class="data">
+        <table class="data compact">
             <thead>
                 <tr>
-                    <th>Label</th>
-                    @foreach($chart['datasets'] as $dataset)<th class="r">{{ $dataset['label'] }}</th>@endforeach
+                    <th class="chart-detail-label">Label</th>
+                    @foreach($chart['datasets'] as $dataset)<th class="r chart-detail-value">{{ $dataset['label'] }}</th>@endforeach
                 </tr>
             </thead>
             <tbody>
                 @foreach($chart['labels'] as $labelIndex => $label)
                 <tr>
-                    <td>{{ $label }}</td>
+                    <td class="chart-detail-label">{{ $label }}</td>
                     @foreach($chart['datasets'] as $dataset)
                     @php $value = $dataset['data'][$labelIndex] ?? 0; @endphp
                     <td class="r">{{ $chart['unit'] === 'money' ? '₱' . number_format((float) $value, 2) : number_format((float) $value) }}</td>
