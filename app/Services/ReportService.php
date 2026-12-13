@@ -24,6 +24,7 @@ class ReportService
 {
     public const TYPES = [
         'overview'  => 'Overview',
+        'financialStatement' => 'Financial Statement',
         'sales'     => 'Sales by period',
         'gas'       => 'Sales by gas',
         'cylinder'  => 'Refill vs new cylinder',
@@ -202,6 +203,7 @@ class ReportService
 
         $previousOrders = DB::table('orders')
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(' . Order::GRAND_TOTAL_SQL . '), 0) as t')
+            ->selectRaw("COALESCE(SUM(CASE WHEN payment_status = 'paid_in_full' THEN " . Order::GRAND_TOTAL_SQL . ' ELSE 0 END), 0) as collected')
             ->where('status', '!=', 'cancelled')
             ->whereDate('order_date', '>=', $f['prev_from'])
             ->whereDate('order_date', '<=', $f['prev_to'])
@@ -219,6 +221,7 @@ class ReportService
             'previous' => [
                 'orders' => (int) $previousOrders->c,
                 'sales' => (float) $previousOrders->t,
+                'collected' => (float) $previousOrders->collected,
                 'expenses' => (float) DB::table('expenses')
                     ->whereDate('expense_date', '>=', $f['prev_from'])
                     ->whereDate('expense_date', '<=', $f['prev_to'])
@@ -717,6 +720,194 @@ class ReportService
         arsort($by);
 
         return $by;
+    }
+
+    /* =====================================================================
+     |  FINANCIAL STATEMENT
+     * ===================================================================*/
+    private function buildFinancialStatement(array $c): array
+    {
+        $g = $c['f']['group'];
+        $sales = $c['sales'];
+        $expenses = $c['d']['expenses'];
+        $totalSales = $c['salesTotal'];
+        $collected = $c['collected'];
+        $outstanding = $totalSales - $collected;
+        $totalExpenses = $c['expensesTotal'];
+        $netIncome = $totalSales - $totalExpenses;
+        $cashNet = $collected - $totalExpenses;
+        $profitMargin = $totalSales > 0 ? ($netIncome / $totalSales) * 100 : 0.0;
+        $cashMargin = $totalSales > 0 ? ($cashNet / $totalSales) * 100 : 0.0;
+        $expensePercent = $totalSales > 0 ? ($totalExpenses / $totalSales) * 100 : 0.0;
+
+        $gasSales = $this->sumBy($c['saleItems'], fn($i) => $this->gasAmt($i));
+        $cylinderSales = $this->sumBy($c['saleItems'], fn($i) => $this->cylAmt($i));
+
+        $previous = $c['d']['previous'];
+        $previousNet = (float) $previous['sales'] - (float) $previous['expenses'];
+        $comparisonRows = [
+            ['Total sales', $this->money((float) $previous['sales']), $this->money($totalSales), $this->delta($totalSales, (float) $previous['sales']) ?? '0.0% change'],
+            ['Collected', $this->money((float) $previous['collected']), $this->money($collected), $this->delta($collected, (float) $previous['collected']) ?? '0.0% change'],
+            ['Total expenses', $this->money((float) $previous['expenses']), $this->money($totalExpenses), $this->delta($totalExpenses, (float) $previous['expenses']) ?? '0.0% change'],
+            ['Net income', $this->money($previousNet), $this->money($netIncome), $this->delta($netIncome, $previousNet) ?? '0.0% change'],
+        ];
+
+        $byMethod = [];
+        foreach ($sales as $order) {
+            $method = strtoupper((string) ($order['payment_method'] ?? 'UNKNOWN'));
+            $byMethod[$method] ??= ['orders' => 0, 'sales' => 0.0, 'collected' => 0.0, 'outstanding' => 0.0];
+            $byMethod[$method]['orders']++;
+            $byMethod[$method]['sales'] += $this->amt($order);
+            if ($this->isPaid($order)) {
+                $byMethod[$method]['collected'] += $this->amt($order);
+            } else {
+                $byMethod[$method]['outstanding'] += $this->amt($order);
+            }
+        }
+        ksort($byMethod);
+        $methodRows = [];
+        foreach (['CASH', 'GCASH'] as $method) {
+            $r = $byMethod[$method] ?? ['orders' => 0, 'sales' => 0.0, 'collected' => 0.0, 'outstanding' => 0.0];
+            $methodRows[] = [$method, $this->num($r['orders']), $this->money($r['sales']), $this->money($r['collected']), $this->money($r['outstanding'])];
+        }
+        $methodFooter = ['Total', $this->num(count($sales)), $this->money($totalSales), $this->money($collected), $this->money($outstanding)];
+
+        $byGas = [];
+        foreach ($c['saleItems'] as $item) {
+            $name = $item['product_name'] ?? 'Deleted product';
+            $byGas[$name] ??= ['units' => 0, 'gas' => 0.0, 'cylinder' => 0.0, 'total' => 0.0];
+            $quantity = $this->qty($item);
+            $byGas[$name]['units'] += $quantity;
+            $byGas[$name]['gas'] += $this->gasAmt($item);
+            $byGas[$name]['cylinder'] += $this->cylAmt($item);
+            $byGas[$name]['total'] += $this->lineAmt($item);
+        }
+        uasort($byGas, fn($a, $b) => $b['total'] <=> $a['total']);
+        $gasRows = [];
+        foreach ($byGas as $name => $r) {
+            $gasRows[] = [$name, $this->num($r['units']), $this->money($r['gas']), $this->money($r['cylinder']), $this->money($r['total'])];
+        }
+
+        $cancelCount = count($c['cancelled']);
+        $cancelValue = $this->sumBy($c['cancelled'], fn($order) => $this->amt($order));
+
+        $byCategory = [];
+        foreach ($expenses as $expense) {
+            $name = $expense['category'] ?? 'Uncategorized';
+            $byCategory[$name] ??= ['entries' => 0, 'total' => 0.0];
+            $byCategory[$name]['entries']++;
+            $byCategory[$name]['total'] += (float) $expense['amount'];
+        }
+        uksort($byCategory, fn($a, $b) => strcasecmp($a, $b));
+        $categoryRows = [];
+        foreach ($byCategory as $name => $r) {
+            $categoryRows[] = [
+                $name,
+                $this->num($r['entries']),
+                $this->money($r['total']),
+                $this->pct($r['total'], $totalExpenses),
+                $this->money($r['entries'] > 0 ? $r['total'] / $r['entries'] : 0),
+            ];
+        }
+        $categoryFooter = [
+            'Total',
+            $this->num(count($expenses)),
+            $this->money($totalExpenses),
+            $totalExpenses > 0 ? '100.0%' : '0.0%',
+            count($expenses) > 0 ? $this->money($totalExpenses / count($expenses)) : $this->money(0),
+        ];
+
+        $incomeRows = [
+            ['Revenue - Gas sales', '', $this->money($gasSales)],
+            ['Revenue - Cylinder sales', '', $this->money($cylinderSales)],
+            ['Total Revenue', '', $this->money($totalSales)],
+        ];
+        foreach ($byCategory as $name => $r) {
+            $incomeRows[] = ['Less: ' . $name, '', $this->money($r['total'])];
+        }
+        $incomeRows[] = ['Total Expenses', '', $this->money($totalExpenses)];
+        $incomeRows[] = ['Net Income', '', $this->money($netIncome)];
+        $incomeRows[] = ['Profit Margin', '', number_format($profitMargin, 2) . '%'];
+        $incomeFooter = ['Income statement totals', '', $this->money($netIncome)];
+
+        $periodRows = [];
+        $periodTotals = ['sales' => 0.0, 'expenses' => 0.0];
+        foreach ($this->periodRows($c) as $period => $r) {
+            $periodNet = (float) $r['total'] - (float) $r['expenses'];
+            $periodMargin = (float) $r['total'] > 0 ? ($periodNet / (float) $r['total']) * 100 : 0.0;
+            $periodRows[] = [
+                $this->periodLabel($period, $g),
+                $this->money((float) $r['total']),
+                $this->money((float) $r['expenses']),
+                $this->money($periodNet),
+                number_format($periodMargin, 2) . '%',
+            ];
+            $periodTotals['sales'] += (float) $r['total'];
+            $periodTotals['expenses'] += (float) $r['expenses'];
+        }
+        $periodNetTotal = $periodTotals['sales'] - $periodTotals['expenses'];
+        $periodMarginTotal = $periodTotals['sales'] > 0 ? ($periodNetTotal / $periodTotals['sales']) * 100 : 0.0;
+        $periodFooter = ['Total', $this->money($periodTotals['sales']), $this->money($periodTotals['expenses']), $this->money($periodNetTotal), number_format($periodMarginTotal, 2) . '%'];
+
+        $insights = [];
+        if ($byCategory) {
+            $biggestCategory = array_key_first($byCategory);
+            $biggestTotal = $byCategory[$biggestCategory]['total'];
+            uasort($byCategory, fn($a, $b) => $b['total'] <=> $a['total']);
+            $biggestCategory = array_key_first($byCategory);
+            $biggestTotal = $byCategory[$biggestCategory]['total'];
+            $insights[] = 'Biggest expense category: ' . $biggestCategory . ' (' . $this->money($biggestTotal) . ').';
+        }
+        $insights[] = $netIncome >= 0
+            ? 'The period is profitable with net income of ' . $this->money($netIncome) . '.'
+            : 'The period is loss-making with net loss of ' . $this->money(abs($netIncome)) . '.';
+        if ($outstanding > 0.005) {
+            $insights[] = $this->money($outstanding) . ' remains uncollected from ' . count(array_filter($sales, fn($order) => ! $this->isPaid($order))) . ' sales transaction(s).';
+        } else {
+            $insights[] = 'No outstanding receivables remain in this period.';
+        }
+        if ($cancelCount > 0) {
+            $insights[] = $cancelCount . ' cancelled order(s) were excluded from sales totals, with ' . $this->money($cancelValue) . ' in value lost.';
+        }
+
+        $salesBreakdownRows = [
+            ['Gas sales', $this->num(array_sum(array_map(fn($item) => $this->qty($item), $c['saleItems']))), $this->money($gasSales)],
+            ['Cylinder sales', $this->num(count(array_filter($c['saleItems'], fn($item) => ! $this->own($item)))), $this->money($cylinderSales)],
+            ['Total sales', $this->num(count($sales)), $this->money($totalSales)],
+            ['Collected', $this->num(count(array_filter($sales, fn($order) => $this->isPaid($order)))), $this->money($collected)],
+            ['Outstanding', $this->num(count(array_filter($sales, fn($order) => ! $this->isPaid($order)))), $this->money($outstanding)],
+            ['Cancelled orders', $cancelCount, $this->money($cancelValue)],
+        ];
+
+        $kpis = [
+            $this->kpi('Total sales', $this->money($totalSales), $this->delta($totalSales, (float) $previous['sales']) ?? '0.0% change'),
+            $this->kpi('Total collected', $this->money($collected), $this->pct($collected, $totalSales) . ' of sales', 'green'),
+            $this->kpi('Outstanding receivables', $this->money($outstanding), count(array_filter($sales, fn($order) => ! $this->isPaid($order))) . ' unpaid transaction(s)', 'yellow'),
+            $this->kpi('Total expenses', $this->money($totalExpenses), $this->delta($totalExpenses, (float) $previous['expenses']) ?? '0.0% change'),
+            $this->kpi('Net income', $this->money($netIncome), number_format($profitMargin, 2) . '% profit margin', $netIncome >= 0 ? 'green' : 'red'),
+            $this->kpi('Cash-basis net', $this->money($cashNet), number_format($cashMargin, 2) . '% cash-basis margin', $cashNet >= 0 ? 'green' : 'red'),
+            $this->kpi('Expenses / sales', number_format($expensePercent, 2) . '%', $this->money($totalExpenses) . ' of sales'),
+            $this->kpi('Profit margin', number_format($profitMargin, 2) . '%', 'Net income / total sales', $profitMargin >= 0 ? 'green' : 'red'),
+        ];
+
+        return [
+            'description' => 'Financial position and performance for the selected date range, with current and previous-period comparison.',
+            'kpis' => $kpis,
+            'insights' => $insights,
+            'charts' => [],
+            'tables' => [
+                $this->table('Previous-period comparison', ['Metric', '>Previous period', '>Current period', '>Change'], $comparisonRows),
+                $this->table('Sales breakdown', ['Category', '>Count / units', '>Amount'], $salesBreakdownRows),
+                $this->table('Payment method breakdown', ['Method', '>Orders', '>Sales', '>Collected', '>Outstanding'], $methodRows, $methodFooter),
+                $this->table('Gas product breakdown', ['Gas product', '>Units', '>Gas sales', '>Cylinder sales', '>Total sales'], $gasRows),
+                $this->table('Cancelled orders', ['Status', '>Count', '>Value lost'], [
+                    ['Cancelled and excluded from sales', $this->num($cancelCount), $this->money($cancelValue)],
+                ]),
+                $this->table('Expense category breakdown', ['Category', '>Entries', '>Total', '>% of expenses', '>Average'], $categoryRows, $categoryFooter),
+                $this->table('Income statement', ['Line', '', '>Amount'], $incomeRows, $incomeFooter, 'Revenue, expenses, net income, and profit margin.'),
+                $this->table(ucfirst($g) . ' financial breakdown', ['Period', '>Sales', '>Expenses', '>Net income', '>Margin'], $periodRows, $periodFooter),
+            ],
+        ];
     }
 
     /* =====================================================================

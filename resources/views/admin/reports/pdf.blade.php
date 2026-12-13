@@ -293,6 +293,21 @@
             font-weight: bold;
         }
 
+        table.data tr.income-subtotal td {
+            background: #f3f4f6;
+            border-top: 1px solid #9ca3af;
+            font-weight: bold;
+        }
+
+        table.data tr.income-net td {
+            background: #fce7f3;
+            border-top: 2px solid #7a1f24;
+            border-bottom: 2px solid #7a1f24;
+            color: #7a1f24;
+            font-size: 8px;
+            font-weight: bold;
+        }
+
         table.data.compact th,
         table.data.compact td {
             font-size: 6.2px;
@@ -467,7 +482,16 @@
             </thead>
             <tbody>
                 @foreach($table['rows'] as $row)
-                <tr>
+                @php
+                    $incomeRowLabel = is_array($row[0] ?? null) ? ($row[0]['t'] ?? '') : ($row[0] ?? '');
+                    $incomeSubtotals = ['Total Revenue', 'Total Expenses'];
+                    $incomeRowClass = $table['title'] === 'Income statement'
+                        ? (str_starts_with((string) $incomeRowLabel, 'Less:') ? 'income-subtotal'
+                            : (in_array((string) $incomeRowLabel, $incomeSubtotals, true) ? 'income-subtotal'
+                                : ((string) $incomeRowLabel === 'Net Income' ? 'income-net' : '')))
+                        : '';
+                @endphp
+                <tr class="{{ $incomeRowClass }}">
                     @foreach($row as $columnIndex => $cell)
                     @php
                         $pdfCell = is_array($cell) ? $cell['t'] : $cell;

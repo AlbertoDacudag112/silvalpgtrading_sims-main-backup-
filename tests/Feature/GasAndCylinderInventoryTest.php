@@ -450,8 +450,21 @@ it('seeds sales and expenses into reports', function () {
     expect($paymentsReport['kpis'][0]['value'])->not->toBe('₱0.00')
         ->and($paymentsReport['kpis'][1]['value'])->not->toBe('₱0.00');
 
+    expect(ReportService::TYPES)->toHaveKey('financialStatement');
+    $financialFilters = $reports->filters(['report' => 'financialStatement']);
+    $financialReport = $reports->report($financialFilters, $reports->dataset($financialFilters));
+    expect($financialReport['title'])->toBe('Financial Statement')
+        ->and(count($financialReport['kpis']))->toBe(8)
+        ->and($financialReport['tables'][6]['title'])->toBe('Income statement')
+        ->and($financialReport['tables'][7]['title'])->toContain('financial breakdown');
+
     $this->actingAs($admin)
         ->get(route('admin.reports.export', ['report' => 'sales']))
+        ->assertOk()
+        ->assertHeader('content-disposition');
+
+    $this->actingAs($admin)
+        ->get(route('admin.reports.export', ['report' => 'financialStatement']))
         ->assertOk()
         ->assertHeader('content-disposition');
 
