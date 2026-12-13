@@ -277,19 +277,21 @@
         <table class="data compact">
             <thead>
                 <tr>
-                    <th class="chart-detail-label">Label</th>
-                    @foreach($chart['datasets'] as $dataset)<th class="r chart-detail-value">{{ $dataset['label'] }}</th>@endforeach
+                    <th style="width: 24%">Series</th>
+                    <th style="width: 44%">Label</th>
+                    <th class="r" style="width: 32%">Amount</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach($chart['labels'] as $labelIndex => $label)
-                <tr>
-                    <td class="chart-detail-label">{{ $label }}</td>
-                    @foreach($chart['datasets'] as $dataset)
-                    @php $value = $dataset['data'][$labelIndex] ?? 0; @endphp
-                    <td class="r">{{ $chart['unit'] === 'money' ? '₱' . number_format((float) $value, 2) : number_format((float) $value) }}</td>
+                @foreach($chart['datasets'] as $dataset)
+                    @foreach($chart['labels'] as $labelIndex => $label)
+                    <tr>
+                        <td>{{ $dataset['label'] }}</td>
+                        <td>{{ $label }}</td>
+                        @php $value = $dataset['data'][$labelIndex] ?? 0; @endphp
+                        <td class="r">{{ $chart['unit'] === 'money' ? '₱' . number_format((float) $value, 2) : number_format((float) $value) }}</td>
+                    </tr>
                     @endforeach
-                </tr>
                 @endforeach
             </tbody>
         </table>
